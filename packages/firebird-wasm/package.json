@@ -86,6 +86,10 @@
       "types": "./dist/prisma/index.d.ts",
       "default": "./dist/prisma/index.js"
     },
+    "./typeorm": {
+      "types": "./dist/typeorm/index.d.ts",
+      "default": "./dist/typeorm/index.js"
+    },
     "./vector": {
       "types": "./dist/vector/index.d.ts",
       "default": "./dist/vector/index.js"

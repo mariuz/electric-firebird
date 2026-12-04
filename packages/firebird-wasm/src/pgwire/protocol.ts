@@ -17,6 +17,17 @@ import {
   translatePgCatalogQuery,
   type ParsedCopyCommand,
 } from './copy-catalog';
+import {
+  buildCreateReplicationSlotFrames,
+  buildIdentifySystemFrames,
+  buildStartReplicationBatch,
+  createPgWirePubSubHub,
+  encodePgCopyDoneFrame,
+  encodePgPrimaryKeepalive,
+  parsePubSubOrReplicationSql,
+  parseStandbyStatusUpdate,
+  type PgWirePubSubHub,
+} from './pubsub-replication';
 
 export const PG_PROTOCOL_V3 = 196608; // (3 << 16) | 0
 export const PG_SSL_REQUEST_CODE = 80877103;
@@ -64,6 +75,9 @@ export interface PgWireSessionOptions {
   readonly serverVersion?: string;
   readonly backendPid?: number;
   readonly secretKey?: number;
+  readonly pubSubHub?: PgWirePubSubHub;
+  /** Asynchronous push callback invoked when `NOTIFY` delivers a `NotificationResponse` (`'A'`). */
+  readonly onAsyncFrame?: (frame: Uint8Array) => void;
 }
 
 export interface PgWireSession {
@@ -73,6 +87,7 @@ export interface PgWireSession {
   readonly txStatus: 'I' | 'T' | 'E';
   /** Feed incoming client bytes and receive concatenated PostgreSQL v3 backend response frames. */
   feed(chunk: Uint8Array): Promise<{ response: Uint8Array; closed: boolean }>;
+  dispose(): void;
 }
 
 const textEnc = new TextEncoder();
@@ -403,8 +418,12 @@ export function createPgWireSession(
   const secretKey = options.secretKey ?? 0x51a7e32;
   const authMode = options.auth?.mode ?? 'trust';
 
-  let phase: 'startup' | 'await_password' | 'ready' | 'copy_in' | 'closed' = 'startup';
+  let phase: 'startup' | 'await_password' | 'ready' | 'copy_in' | 'copy_both' | 'closed' = 'startup';
   let activeCopyIn: { cmd: ParsedCopyCommand; colsUpper: string[]; chunks: Uint8Array[] } | null = null;
+  let replHeadLsn = 0;
+  const hub = options.pubSubHub ?? createPgWirePubSubHub();
+  const channelUnsubs = new Map<string, () => void>();
+  const pendingAsyncFrames: Uint8Array[] = [];
   let authenticated = false;
   let username: string | null = null;
   let databaseName: string | null = null;
@@ -604,8 +623,32 @@ export function createPgWireSession(
         }
 
         if (msgType === 'X') {
+          for (const u of channelUnsubs.values()) u();
+          channelUnsubs.clear();
           phase = 'closed';
           return { response: concatUint8(outFrames), closed: true };
+        }
+
+        if (phase === 'copy_both') {
+          if (msgType === 'd') {
+            const status = parseStandbyStatusUpdate(body);
+            if (status) {
+              if (status.flushedLsn > replHeadLsn) replHeadLsn = status.flushedLsn;
+              if (status.replyRequested) {
+                outFrames.push(encodePgPrimaryKeepalive(replHeadLsn, false));
+              }
+            }
+            continue;
+          }
+          if (msgType === 'c') {
+            phase = 'ready';
+            outFrames.push(
+              encodePgCopyDoneFrame(),
+              encodePgCommandComplete('START_REPLICATION'),
+              encodePgReadyForQuery(txStatus),
+            );
+            continue;
+          }
         }
 
         if (phase === 'copy_in' && activeCopyIn) {
@@ -681,6 +724,57 @@ export function createPgWireSession(
           }
           try {
             for (const stmt of parts) {
+              const psCmd = parsePubSubOrReplicationSql(stmt);
+              if (psCmd) {
+                if (psCmd.kind === 'listen') {
+                  const chKey = psCmd.channel.toLowerCase();
+                  if (!channelUnsubs.has(chKey)) {
+                    const unsub = hub.subscribe(chKey, (frame) => {
+                      if (options.onAsyncFrame) options.onAsyncFrame(frame);
+                      else pendingAsyncFrames.push(frame);
+                    });
+                    channelUnsubs.set(chKey, unsub);
+                  }
+                  outFrames.push(encodePgCommandComplete('LISTEN'));
+                  continue;
+                }
+                if (psCmd.kind === 'unlisten') {
+                  if (psCmd.channel === '*') {
+                    for (const u of channelUnsubs.values()) u();
+                    channelUnsubs.clear();
+                  } else {
+                    const chKey = psCmd.channel.toLowerCase();
+                    channelUnsubs.get(chKey)?.();
+                    channelUnsubs.delete(chKey);
+                  }
+                  outFrames.push(encodePgCommandComplete('UNLISTEN'));
+                  continue;
+                }
+                if (psCmd.kind === 'notify') {
+                  hub.notify(psCmd.channel, psCmd.payload, pid);
+                  outFrames.push(encodePgCommandComplete('NOTIFY'));
+                  continue;
+                }
+                if (psCmd.kind === 'identify_system') {
+                  outFrames.push(...buildIdentifySystemFrames(databaseName ?? 'firebird'));
+                  continue;
+                }
+                if (psCmd.kind === 'create_replication_slot') {
+                  outFrames.push(...buildCreateReplicationSlotFrames(psCmd.slotName, psCmd.plugin));
+                  continue;
+                }
+                if (psCmd.kind === 'drop_replication_slot') {
+                  outFrames.push(encodePgCommandComplete('DROP_REPLICATION_SLOT'));
+                  continue;
+                }
+                if (psCmd.kind === 'start_replication') {
+                  const replBatch = await buildStartReplicationBatch(db, psCmd.startLsn);
+                  replHeadLsn = replBatch.headLsn;
+                  phase = 'copy_both';
+                  outFrames.push(...replBatch.frames);
+                  break;
+                }
+              }
               const frames = await executeTranslatedStatement(stmt, [], 0, true);
               outFrames.push(...frames);
             }
@@ -690,7 +784,12 @@ export function createPgWireSession(
               encodePgErrorResponse(err instanceof Error ? err.message : String(err)),
             );
           }
-          outFrames.push(encodePgReadyForQuery(txStatus));
+          if (phase === 'ready') {
+            if (pendingAsyncFrames.length > 0) {
+              outFrames.push(...pendingAsyncFrames.splice(0, pendingAsyncFrames.length));
+            }
+            outFrames.push(encodePgReadyForQuery(txStatus));
+          }
           continue;
         }
 
@@ -839,6 +938,11 @@ export function createPgWireSession(
       }
 
       return { response: concatUint8(outFrames), closed: false };
+    },
+    dispose(): void {
+      for (const u of channelUnsubs.values()) u();
+      channelUnsubs.clear();
+      phase = 'closed';
     },
   };
 }

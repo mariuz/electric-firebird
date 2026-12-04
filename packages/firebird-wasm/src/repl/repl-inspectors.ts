@@ -58,7 +58,9 @@ import type {
   EventProjectionStatus,
   IncrementalViewInfo,
   JsonGinIndexInfo,
+  LtreeIndexInfo,
   PersistedCrdtDocSummary,
+  PersistedIcebergTableSummary,
   PropertyGraphSummary,
   ReplArrowInspectorInfo,
   ReplDatabase,
@@ -89,6 +91,8 @@ export interface ReplInspectorRenderContext {
   readonly lastGraphs?: readonly PropertyGraphSummary[];
   readonly lastRlsPolicies?: readonly RlsPolicyInfo[];
   readonly lastCrdtDocs?: readonly PersistedCrdtDocSummary[];
+  readonly lastIcebergTables?: readonly PersistedIcebergTableSummary[];
+  readonly lastLtreeIndexes?: readonly LtreeIndexInfo[];
   readonly lastSchemaDiff?: SchemaSyncResult | null;
   readonly schemaDiffDraft?: string;
   readonly lastMigrations: AppliedMigration[];
@@ -729,6 +733,8 @@ export function renderReplInspector(ctx: ReplInspectorRenderContext): void {
         graphs: ctx.lastGraphs,
         rlsPolicies: ctx.lastRlsPolicies,
         crdtDocs: ctx.lastCrdtDocs,
+        icebergTables: ctx.lastIcebergTables,
+        ltreeIndexes: ctx.lastLtreeIndexes,
       });
 
       if (ctx.onPreviewSchemaDiff || ctx.lastSchemaDiff) {

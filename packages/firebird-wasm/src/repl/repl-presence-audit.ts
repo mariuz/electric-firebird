@@ -60,6 +60,14 @@ import {
   fetchPersistedCrdtDocs,
   type PersistedCrdtDocSummary,
 } from '../crdt-doc';
+import {
+  fetchPersistedIcebergTables,
+  type PersistedIcebergTableSummary,
+} from '../iceberg';
+import {
+  fetchPersistedLtreeIndexes,
+  type LtreeIndexInfo,
+} from '../ltree-range';
 import type { OptimisticMutationStore } from '../optimistic-store';
 import type { UndoRedoEntry, UndoRedoManager } from '../undo-redo';
 import type { ReplicationStats } from '../replication';
@@ -407,6 +415,8 @@ export function appendSpatialAndTimeSeriesSections(
     graphs?: readonly PropertyGraphSummary[];
     rlsPolicies?: readonly RlsPolicyInfo[];
     crdtDocs?: readonly PersistedCrdtDocSummary[];
+    icebergTables?: readonly PersistedIcebergTableSummary[];
+    ltreeIndexes?: readonly LtreeIndexInfo[];
   },
 ): void {
   if (opts.spatialIndexes && opts.spatialIndexes.length > 0) {
@@ -599,6 +609,44 @@ export function appendSpatialAndTimeSeriesSections(
     cdBox.append(cdList);
     panel.append(cdBox);
   }
+
+  if (opts.icebergTables && opts.icebergTables.length > 0) {
+    const icBox = el('div', 'schema-sub iceberg-tables-panel');
+    const title = el('div', 'schema-group-title');
+    title.textContent = 'Apache Iceberg v2 Tables (FB_ICEBERG_TABLES$)';
+    icBox.append(title);
+    const icList = el('ul', 'schema-list iceberg-table-list');
+    for (const t of opts.icebergTables) {
+      const li = el('li', 'schema-meta-item iceberg-table-item');
+      const nameSpan = el('span', 'col-name');
+      nameSpan.textContent = `${t.tableName} (${t.location})`;
+      const badge = el('span', 'schema-badge');
+      badge.textContent = `snaps:${t.snapshotCount} · rows:${t.totalRecords} · schema:${t.schemaId}`;
+      li.append(nameSpan, badge);
+      icList.append(li);
+    }
+    icBox.append(icList);
+    panel.append(icBox);
+  }
+
+  if (opts.ltreeIndexes && opts.ltreeIndexes.length > 0) {
+    const ltBox = el('div', 'schema-sub ltree-indexes-panel');
+    const title = el('div', 'schema-group-title');
+    title.textContent = 'Hierarchical ltree Indexes (FB_LTREE_INDEX$)';
+    ltBox.append(title);
+    const ltList = el('ul', 'schema-list ltree-index-list');
+    for (const l of opts.ltreeIndexes) {
+      const li = el('li', 'schema-meta-item ltree-index-item');
+      const nameSpan = el('span', 'col-name');
+      nameSpan.textContent = `${l.indexName} → ${l.tableName}.${l.columnName}`;
+      const badge = el('span', 'schema-badge');
+      badge.textContent = `nodes:${l.nodeCount} · depth:${l.maxDepth}`;
+      li.append(nameSpan, badge);
+      ltList.append(li);
+    }
+    ltBox.append(ltList);
+    panel.append(ltBox);
+  }
 }
 
 export async function fetchReplJsonGinIndexes(db: ReplDatabase): Promise<JsonGinIndexInfo[]> {
@@ -646,6 +694,24 @@ export async function fetchReplRlsPolicies(db: ReplDatabase): Promise<RlsPolicyI
 export async function fetchReplCrdtDocs(db: ReplDatabase): Promise<PersistedCrdtDocSummary[]> {
   try {
     return await fetchPersistedCrdtDocs(createReplObjectQueryAdapter(db));
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchReplIcebergTables(
+  db: ReplDatabase,
+): Promise<PersistedIcebergTableSummary[]> {
+  try {
+    return await fetchPersistedIcebergTables(createReplObjectQueryAdapter(db));
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchReplLtreeIndexes(db: ReplDatabase): Promise<LtreeIndexInfo[]> {
+  try {
+    return await fetchPersistedLtreeIndexes(createReplObjectQueryAdapter(db));
   } catch {
     return [];
   }

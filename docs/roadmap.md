@@ -2168,6 +2168,32 @@ Next-horizon improvements across **Replication**, **Speed & Performance**, **Int
 
 ---
 
+### M34 — Apache Iceberg v2 Lakehouse Tables, `pgwire` `LISTEN`/`NOTIFY` + `pgoutput` Logical Replication, Postgres `ltree` & Range Exclusion Constraints, Searchable Blind-Index E2EE & Connection Pool
+
+- [x] **1. Apache Iceberg v2 Lakehouse Table Format & Snapshot Time-Travel (`createIcebergTable`, `FB_ICEBERG_TABLES$` & CLI `export-iceberg`).**
+      Layer the Apache Iceberg v2 open table specification (`metadata.json` v2, snapshot manifests, partition specs, column-ID schema
+      evolution, and `PAR1` data files) over `ObjectStoreAdapter` storage: support `appendRows()`, `overwritePartition()`, `evolveSchema()`,
+      `expireSnapshots()`, snapshot time-travel (`readSnapshot({ snapshotId | asOfTimestamp })`) with manifest & row-group `min`/`max`
+      pruning, and `firebird-wasm export-iceberg`.
+- [x] **2. PostgreSQL `pgwire` v3 `LISTEN` / `NOTIFY` Pub/Sub & `pgoutput` Logical Replication Slot Streaming.**
+      Extend `createPgWireSession` / `createPgWireServer` with asynchronous `LISTEN <ch>` / `NOTIFY <ch>, '<payload>'` / `UNLISTEN`
+      (`NotificationResponse` `'A'` frames across connected sessions and Firebird `POST_EVENT`s), plus `IDENTIFY_SYSTEM`,
+      `CREATE_REPLICATION_SLOT ... LOGICAL pgoutput`, and `START_REPLICATION` (`CopyBothResponse` `'W'` streaming standard `pgoutput`
+      `Begin`/`Relation`/`Insert`/`Update`/`Delete`/`Commit` frames and `StandbyStatusUpdate` `'r'` acks).
+- [x] **3. Postgres `ltree` Hierarchical Path Index (`createLtreeIndex`, `FB_LTREE_INDEX$`) & Range Exclusion Constraints (`createRangeExclusionIndex`).**
+      Add PostgreSQL `ltree` materialized hierarchy labels (`'Org.Eng.Database.Wasm'`, `@>` / `<@`, `lquery` wildcards `'*.Eng.*{1,2}'`,
+      `lca()`, `subpath()`, `nlevel()` SQL UDRs + persistent prefix index) alongside `tsrange` / `daterange` / `int8range` interval algebra
+      and calendar/booking exclusion constraints (`EXCLUDE USING gist (resource WITH =, period WITH &&)` in `FB_EXCLUSION_INDEX$`).
+- [x] **4. Searchable Blind-Index & Trapdoor Bloom Encryption over E2EE Columns (`createSearchableEncryption`, `FB_BLIND_INDEX$`).**
+      Add HMAC-SHA256 deterministic blind indexes, trigram Bloom-filter trapdoors, and `KEK`/`DEK` envelope key wrapping so apps can execute
+      exact-match (`searchExact`) and substring (`searchSubstring`) queries over AES-256-GCM E2EE columns without exposing plaintext.
+- [x] **5. Managed Multi-Worker Connection Pool (`createConnectionPool`) + TypeORM Driver (`firebird-wasm/typeorm`), `<firebird-repl>` Iceberg/Ltree Inspector & Scenario 28.**
+      Ship a bounded connection pool (`createConnectionPool`) with `min`/`max` sizing, acquire timeouts, health checks, and statement
+      warming + `createFirebirdTypeOrmDriver`, surface `<firebird-repl>` `repl.icebergTables()` & `repl.ltreeIndexes()` inspectors, add
+      Simulator **Scenario 28** (`iceberg-pgoutput-ltree-blindindex-pool`), and keep every non-test `.ts` file strictly `< 1,000` lines.
+
+---
+
 ## 5. Test coverage added alongside this review
 
 `src/browser/` was excluded from Jest and had no browser tests.  It now has 73

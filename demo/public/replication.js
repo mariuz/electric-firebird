@@ -957,6 +957,12 @@ function getSetupCodeSnippet() {
     `  createRlsPolicyEngine,`,
     `  createTwoPhaseCommitCoordinator,`,
     `  executeSaga,`,
+    `  createIcebergTable,`,
+    `  createLtreeIndex,`,
+    `  createRangeExclusionIndex,`,
+    `  createSearchableEncryption,`,
+    `  createConnectionPool,`,
+    `  createFirebirdTypeOrmDriver,`,
     `  createTenantReplicationSlice,`,
     `  createOptimisticMutationStore,`,
     `  createUndoRedoManager,`,
@@ -2693,6 +2699,39 @@ for (const btn of document.querySelectorAll('.scenario-card')) {
       activeCodeTab = 'setup';
       logEvent(
         `Scenario 27 (<code>createCollaborativeDoc</code> + <code>writeParquet</code>/<code>readParquet</code> + <code>COPY FROM STDIN</code> + <code>createRlsPolicyEngine</code> + <code>createTwoPhaseCommitCoordinator</code> + <code>executeSaga</code>): Converged character-level <code>RGA</code> &amp; <code>OR-Map</code> deltas in <code>FB_CRDT_DOCS$</code> (${res.primaryToReplica.appliedCount} synced), pushed down <code>PAR1</code> row-group <code>min</code>/<code>max</code> stats, streamed binary <code>PGCOPY</code> over <code>pgwire</code>, enforced PSQL <code>BEFORE</code> <code>FB_RLS_POLICIES$</code> triggers, and committed atomic cross-DB <code>FB_2PC_TX$</code> transactions!`,
+        true,
+      );
+      await renderAll();
+    } else if (kind === 'iceberg-pgoutput-ltree-blindindex-pool') {
+      if (tenantFilterSelect.value !== 'acme' || colFilterSelect.value !== 'all') {
+        tenantFilterSelect.value = 'acme';
+        colFilterSelect.value = 'all';
+        await initSimulator();
+      }
+      const m34Ids = [nextTaskId++, nextTaskId++];
+      for (const id of m34Ids) {
+        await primaryDb.execute(
+          'INSERT INTO TASKS (ID, TENANT_ID, TITLE, PRIORITY, STOCK, TAGS, DONE, SECRET_HASH) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [
+            id,
+            'acme',
+            `Iceberg PgOutput Ltree BlindE2EE Pool Task #${id}`,
+            'CRITICAL',
+            190 + id,
+            'iceberg-v2,pgoutput-notify,ltree-exclusion,blind-index-e2ee,pool-typeorm',
+            0,
+            `icbg:pgout:ltree:blind_${id}`,
+          ],
+        );
+      }
+
+      simChangelogSeq++;
+      simEnginePubState.sequenceValue = m34Ids[m34Ids.length - 1];
+      const res = await replicator.sync();
+
+      activeCodeTab = 'setup';
+      logEvent(
+        `Scenario 28 (<code>createIcebergTable</code> + <code>START_REPLICATION pgoutput</code> + <code>createLtreeIndex</code> + <code>createRangeExclusionIndex</code> + <code>createSearchableEncryption</code> + <code>createConnectionPool</code>): Time-traveled Apache Iceberg v2 snapshots in <code>FB_ICEBERG_TABLES$</code> (${res.primaryToReplica.appliedCount} synced), streamed <code>pgoutput</code> + <code>NotificationResponse</code> frames over <code>pgwire</code>, matched <code>lquery</code> in <code>FB_LTREE_INDEX$</code> + PSQL interval exclusion in <code>FB_EXCLUSION_INDEX$</code>, queried <code>FB_BLIND_INDEX$</code> Bloom trapdoors, and pooled <code>createFirebirdTypeOrmDriver()</code>!`,
         true,
       );
       await renderAll();

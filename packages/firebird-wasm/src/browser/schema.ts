@@ -75,6 +75,10 @@ const INTERNAL_TABLES = new Set([
   'FB_RLS_POLICIES$',
   'FB_2PC_TX$',
   'FB_2PC_PARTICIPANT$',
+  'FB_ICEBERG_TABLES$',
+  'FB_LTREE_INDEX$',
+  'FB_EXCLUSION_INDEX$',
+  'FB_BLIND_INDEX$',
   'ELECTRIC_WASM_CHANGES$',
   'ELECTRIC_WASM_META$',
   'ELECTRIC_SHAPES',
@@ -114,6 +118,7 @@ function isInternalTriggerName(name: string): boolean {
     upper.startsWith('FB_EL_TRG$') ||
     upper.startsWith('FB_IVM_TRG$') ||
     upper.startsWith('FB_RLS_TRG$') ||
+    upper.startsWith('FB_EXCL_TRG$') ||
     upper.startsWith('FB_OMIG_TRG$') ||
     upper.startsWith('ELECTRIC_TRIG$')
   );

@@ -9,6 +9,10 @@ import {
   type PgWireDatabase,
   type PgWireSessionOptions,
 } from './protocol';
+import {
+  createPgWirePubSubHub,
+  type PgWirePubSubHub,
+} from './pubsub-replication';
 
 export interface PgWireWebSocketLike {
   send(data: Uint8Array): void;
@@ -31,6 +35,7 @@ export interface PgWireServerHandle {
   readonly host: string;
   readonly port: number;
   readonly activeConnections: number;
+  readonly pubSubHub: PgWirePubSubHub;
   /** Attach a binary WebSocket client speaking `pgwire` v3 frames. */
   attachWebSocket(ws: PgWireWebSocketLike): void;
   close(): Promise<void>;
@@ -46,6 +51,7 @@ export async function createPgWireServer(
   const host = options.host ?? '127.0.0.1';
   const requestedPort = options.port ?? 5432;
   const sockets = new Set<net.Socket>();
+  const sharedHub = options.pubSubHub ?? createPgWirePubSubHub();
   let pidSeq = options.backendPid ?? 5000;
 
   const server = net.createServer((socket) => {
@@ -53,7 +59,13 @@ export async function createPgWireServer(
     socket.setNoDelay(true);
     const session = createPgWireSession(db, {
       ...options,
+      pubSubHub: sharedHub,
       backendPid: ++pidSeq,
+      onAsyncFrame(frame) {
+        if (!socket.destroyed) {
+          socket.write(Buffer.from(frame.buffer, frame.byteOffset, frame.byteLength));
+        }
+      },
     });
 
     let queue = Promise.resolve();
@@ -75,9 +87,11 @@ export async function createPgWireServer(
     });
 
     socket.on('close', () => {
+      session.dispose();
       sockets.delete(socket);
     });
     socket.on('error', () => {
+      session.dispose();
       sockets.delete(socket);
     });
   });
@@ -96,13 +110,18 @@ export async function createPgWireServer(
   return {
     host,
     port: boundPort,
+    pubSubHub: sharedHub,
     get activeConnections() {
       return sockets.size;
     },
     attachWebSocket(ws: PgWireWebSocketLike): void {
       const session = createPgWireSession(db, {
         ...options,
+        pubSubHub: sharedHub,
         backendPid: ++pidSeq,
+        onAsyncFrame(frame) {
+          ws.send(frame);
+        },
       });
       let queue = Promise.resolve();
       const onMsg = (raw: unknown) => {

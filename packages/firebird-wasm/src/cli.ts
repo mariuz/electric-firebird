@@ -74,6 +74,7 @@ import {
   runCliImportParquet,
   runCliInspectChangelog,
 } from './cli-m33-commands';
+import { runCliExportIceberg } from './cli-m34-commands';
 export {
   startCliReplicationServer,
   type CliReplicationServerHandle,
@@ -133,6 +134,7 @@ Commands:
   import-arrow <uri> <table>     Stream an Apache Arrow IPC V5 file into <table> (--in <file.arrow> [--gzip] [--create-table] [--pk <col>])
   export-parquet <uri> <sql>     Export query results to an Apache Parquet PAR1 file (--out <file.parquet> [--gzip])
   import-parquet <uri> <table>   Import an Apache Parquet PAR1 file into <table> (--in <file.parquet> [--create-table] [--pk <col>])
+  export-iceberg <uri> <sql>     Export query results to an Apache Iceberg v2 table (--dir <warehouse> [--table <name>] [--partition-by <col>])
   schema-diff <from> <to>        Diff two schemas (.fdb/URI or .sql) and print DDL (--sql | --json)
   schema-push <target>           Declaratively push schema from --from <uriOrSqlFile> [--dry-run] [--allow-destructive] [--json]
   verify-audit <uri>             Verify cryptographic FB_AUDIT_LOG$ hash & Merkle chain [--sign-key <secret>] [--json]
@@ -937,6 +939,12 @@ export async function runCli(
         return runCliExportParquet({ ...tableCtx, err });
       case 'import-parquet':
         return runCliImportParquet({ ...tableCtx, err });
+      case 'export-iceberg':
+        return runCliExportIceberg({
+          ...tableCtx,
+          err,
+          createFsStore: createFsObjectStoreAdapter,
+        });
 
       default: {
         err(`Unknown command "${cmd}". Run "firebird-wasm --help" for usage.\n`);

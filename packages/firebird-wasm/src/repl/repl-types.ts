@@ -10,6 +10,7 @@ import type {
   ExplainOptions,
   FieldInfo,
   IntrospectOptions,
+  MigrateOptions,
   MonitorStats,
   QueryResult,
   SchemaIntrospection,
@@ -17,8 +18,15 @@ import type {
 } from '../types';
 import type { ReplicationStats } from '../replication';
 import type { ColumnarQueryResult } from '../columnar';
-import type { OptimisticStoreSnapshot } from '../optimistic-store';
+import type { SyncHandleLike } from '../frameworks/sync-store';
+import type { OptimisticMutationStore, OptimisticStoreSnapshot } from '../optimistic-store';
+import type { UndoRedoEntry, UndoRedoManager } from '../undo-redo';
 import type { MaterializedViewInfo } from '../materialized-view';
+import type { DeclarativeSchemaInput, SchemaSyncResult } from '../schema-sync';
+import type { AuditChainVerificationResult, AuditSignAlgorithm } from '../audit-log';
+import type { McpToolDescriptor } from '../mcp-server';
+import type { PresenceRoom } from '../replication/presence';
+import type { ReplSearchIndexSummary } from './repl-actions';
 import type {
   ArrowIngestResult,
   ArrowIngestSource,
@@ -35,6 +43,8 @@ import type { IncrementalViewInfo } from '../ivm';
 import type { PropertyGraphSummary } from '../age-graph';
 import type { RlsPolicyInfo } from '../rls-policy';
 import type { PersistedCrdtDocSummary } from '../crdt-doc';
+import type { PersistedIcebergTableSummary } from '../iceberg';
+import type { LtreeIndexInfo } from '../ltree-range';
 
 export type {
   WorkloadAdvisorReport,
@@ -48,6 +58,8 @@ export type {
   PropertyGraphSummary,
   RlsPolicyInfo,
   PersistedCrdtDocSummary,
+  PersistedIcebergTableSummary,
+  LtreeIndexInfo,
 };
 
 /** Persisted 2D Spatial R-Tree index summary (`FB_SPATIAL_INDEX$`) displayed in `<firebird-repl>` (`M29 Item 5`). */
@@ -204,4 +216,75 @@ export interface ReplEntry {
   arrow?: ReplArrowInspectorInfo;
   outbox?: OptimisticStoreSnapshot;
   error?: Error;
+}
+
+/** Public `<firebird-repl>` custom element contract (`firebird-wasm/repl`). */
+export interface FirebirdReplElement extends HTMLElement {
+  db: ReplDatabase | null;
+  replicator?: { stats(): Promise<ReplicationStats> } | null;
+  syncHandle?: SyncHandleLike | null;
+  optimisticStore?: OptimisticMutationStore | null;
+  undoRedoManager?: UndoRedoManager | null;
+  presenceRoom?: PresenceRoom | null;
+  editableTable?: ReplEditableTableConfig | null;
+  value: string;
+  inspectorOpen: boolean;
+  inspectorTab: ReplInspectorTab;
+  run(script?: string): Promise<ReplEntry[]>;
+  explain(script?: string, options?: ExplainOptions): Promise<ReplEntry[]>;
+  info(): Promise<ReplEntry | undefined>;
+  sweep(): Promise<ReplEntry | undefined>;
+  schema(options?: IntrospectOptions): Promise<ReplEntry | undefined>;
+  migrations(options?: Pick<MigrateOptions, 'tableName'>): Promise<ReplEntry | undefined>;
+  profiler(): Promise<ReplEntry | undefined>;
+  replication(): Promise<ReplEntry | undefined>;
+  inspectArrow(sql?: string): Promise<ReplEntry | undefined>;
+  exportArrow(sql?: string): Promise<Uint8Array>;
+  importArrow(
+    tableName: string,
+    source: ArrowIngestSource,
+    options?: LoadArrowIpcOptions,
+  ): Promise<ArrowIngestResult>;
+  inspectOutbox(): Promise<ReplEntry | undefined>;
+  editCell(
+    tableName: string,
+    keyValue: unknown,
+    column: string,
+    newValue: unknown,
+    primaryKey?: string,
+  ): Promise<void>;
+  undo(): Promise<UndoRedoEntry | null>;
+  redo(): Promise<UndoRedoEntry | null>;
+  materializedViews(): Promise<MaterializedViewInfo[]>;
+  refreshMaterializedView(name: string): Promise<void>;
+  searchIndexes(): Promise<ReplSearchIndexSummary[]>;
+  spatialIndexes(): Promise<ReplSpatialIndexSummary[]>;
+  timeSeriesPolicies(): Promise<TimeSeriesPolicyInfo[]>;
+  temporalTables(): Promise<TemporalTableInfo[]>;
+  eventProjections(): Promise<EventProjectionStatus[]>;
+  jsonGinIndexes(): Promise<JsonGinIndexInfo[]>;
+  trigramIndexes(): Promise<TrigramIndexInfo[]>;
+  incrementalViews(): Promise<IncrementalViewInfo[]>;
+  graphs(): Promise<PropertyGraphSummary[]>;
+  rlsPolicies(): Promise<RlsPolicyInfo[]>;
+  crdtDocs(): Promise<PersistedCrdtDocSummary[]>;
+  icebergTables(): Promise<PersistedIcebergTableSummary[]>;
+  ltreeIndexes(): Promise<LtreeIndexInfo[]>;
+  previewSchemaDiff(desiredSource: DeclarativeSchemaInput): Promise<SchemaSyncResult | null>;
+  applySchemaPush(
+    desiredSource: DeclarativeSchemaInput,
+    options?: { allowDestructive?: boolean },
+  ): Promise<SchemaSyncResult | null>;
+  verifyAuditChain(options?: {
+    tableName?: string;
+    verifyKey?: CryptoKey | string | Uint8Array;
+    signAlgorithm?: AuditSignAlgorithm;
+  }): Promise<AuditChainVerificationResult | null>;
+  mcpTools(options?: { allowWrites?: boolean }): McpToolDescriptor[];
+  prometheusMetrics(): Promise<string>;
+  adviseWorkload(extraQueries?: readonly string[]): Promise<WorkloadAdvisorReport | null>;
+  jobQueueStats(): Promise<JobQueueStats | null>;
+  toggleInspector(tab?: ReplInspectorTab): Promise<void>;
+  refreshInspector(): Promise<void>;
+  clear(): void;
 }

@@ -4155,4 +4155,56 @@ test.describe('FirebirdBrowser', () => {
     expect(result.has2pc).toBe(true);
     expect(result.hasSaga).toBe(true);
   });
+
+  test('M34: Apache Iceberg v2, pgwire LISTEN/NOTIFY + pgoutput, ltree/lquery & range algebra, blind-index KMS & Pool/TypeORM in browser bundle', async ({
+    page,
+  }) => {
+    const result = await page.evaluate(async () => {
+      const w = window as any;
+      const icTbl = await w.FB.createIcebergTable({ name: 'events_v2' });
+      const snap = await icTbl.appendRows([{ id: 1, kind: 'click' }], 1000);
+      const readRes = await icTbl.readSnapshot({ snapshotId: snap['snapshot-id'] });
+
+      const lqOk = w.FB.matchesLquery('Org.Eng.Database.Wasm', '*.Eng.*{1,2}');
+      const lcaVal = w.FB.ltreeLca(['Org.Eng.Database', 'Org.Eng.Platform']);
+      const overlap = w.FB.rangesOverlap(
+        w.FB.parseRange('[10, 20)'),
+        w.FB.parseRange('[15, 25)'),
+      );
+      const nonOverlap = w.FB.rangesOverlap(
+        w.FB.parseRange('[10, 20)'),
+        w.FB.parseRange('[20, 30)'),
+      );
+
+      const dek = w.FB.generateDataEncryptionKey();
+      const env = await w.FB.wrapDekWithKek(dek, 'master-kek-secret');
+      const unwrapped = await w.FB.unwrapDekWithKek(env, 'master-kek-secret');
+      const dekMatch =
+        dek.byteLength === 32 &&
+        unwrapped.byteLength === 32 &&
+        dek.every((b: number, i: number) => b === unwrapped[i]);
+
+      return {
+        icRows: readRes.rows.length,
+        lqOk,
+        lcaVal,
+        overlap,
+        nonOverlap,
+        dekMatch,
+        hasSearchEnc: typeof w.FB.createSearchableEncryption === 'function',
+        hasPool: typeof w.FB.createConnectionPool === 'function',
+        hasTypeOrm: typeof w.FB.createFirebirdTypeOrmDriver === 'function',
+      };
+    });
+
+    expect(result.icRows).toBe(1);
+    expect(result.lqOk).toBe(true);
+    expect(result.lcaVal).toBe('Org.Eng');
+    expect(result.overlap).toBe(true);
+    expect(result.nonOverlap).toBe(false);
+    expect(result.dekMatch).toBe(true);
+    expect(result.hasSearchEnc).toBe(true);
+    expect(result.hasPool).toBe(true);
+    expect(result.hasTypeOrm).toBe(true);
+  });
 });

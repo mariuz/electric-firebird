@@ -31,10 +31,13 @@ import type { PresenceRoom } from '../replication/presence';
 import type { ReplSearchIndexSummary } from './repl-actions';
 import type {
   EventProjectionStatus,
+  FirebirdReplElement,
   IncrementalViewInfo,
   JobQueueStats,
   JsonGinIndexInfo,
+  LtreeIndexInfo,
   PersistedCrdtDocSummary,
+  PersistedIcebergTableSummary,
   PropertyGraphSummary,
   ReplArrowInspectorInfo,
   ReplDatabase,
@@ -63,82 +66,6 @@ export {
   type PlanTreeNode,
   type TableIoStats,
 };
-
-export interface FirebirdReplElement extends HTMLElement {
-  db: ReplDatabase | null;
-  replicator?: { stats(): Promise<ReplicationStats> } | null;
-  syncHandle?: SyncHandleLike | null;
-  optimisticStore?: OptimisticMutationStore | null;
-  undoRedoManager?: UndoRedoManager | null;
-  presenceRoom?: PresenceRoom | null;
-  editableTable?: ReplEditableTableConfig | null;
-  value: string;
-  inspectorOpen: boolean;
-  inspectorTab: ReplInspectorTab;
-  run(script?: string): Promise<ReplEntry[]>;
-  explain(script?: string, options?: ExplainOptions): Promise<ReplEntry[]>;
-  info(): Promise<ReplEntry | undefined>;
-  sweep(): Promise<ReplEntry | undefined>;
-  schema(options?: IntrospectOptions): Promise<ReplEntry | undefined>;
-  migrations(options?: Pick<MigrateOptions, 'tableName'>): Promise<ReplEntry | undefined>;
-  profiler(): Promise<ReplEntry | undefined>;
-  replication(): Promise<ReplEntry | undefined>;
-  inspectArrow(sql?: string): Promise<ReplEntry | undefined>;
-  exportArrow(sql?: string): Promise<Uint8Array>;
-  importArrow(
-    tableName: string,
-    source: ArrowIngestSource,
-    options?: LoadArrowIpcOptions,
-  ): Promise<ArrowIngestResult>;
-  inspectOutbox(): Promise<ReplEntry | undefined>;
-  editCell(
-    tableName: string,
-    keyValue: unknown,
-    column: string,
-    newValue: unknown,
-    primaryKey?: string,
-  ): Promise<void>;
-  undo(): Promise<UndoRedoEntry | null>;
-  redo(): Promise<UndoRedoEntry | null>;
-  materializedViews(): Promise<MaterializedViewInfo[]>;
-  refreshMaterializedView(name: string): Promise<void>;
-  searchIndexes(): Promise<ReplSearchIndexSummary[]>;
-  spatialIndexes(): Promise<ReplSpatialIndexSummary[]>;
-  timeSeriesPolicies(): Promise<TimeSeriesPolicyInfo[]>;
-  /** List system-versioned bitemporal tables recorded in `FB_TEMPORAL_META$` (`M30 Item 5`). */
-  temporalTables(): Promise<TemporalTableInfo[]>;
-  /** List persisted CQRS event projections recorded in `FB_EVENT_PROJECTIONS$` (`M30 Item 5`). */
-  eventProjections(): Promise<EventProjectionStatus[]>;
-  /** List persisted JSONB GIN indexes recorded in `FB_JSON_GIN$` (`M31 Item 5`). */
-  jsonGinIndexes(): Promise<JsonGinIndexInfo[]>;
-  /** List persisted fuzzy trigram indexes recorded in `FB_TRGM_INDEX$` (`M31 Item 5`). */
-  trigramIndexes(): Promise<TrigramIndexInfo[]>;
-  /** List persisted algebraic `Z-Set` Incremental Views recorded in `FB_IVM_VIEWS$` (`M32 Item 5`). */
-  incrementalViews(): Promise<IncrementalViewInfo[]>;
-  /** List persisted `AGE`-style labeled property graphs recorded in `FB_AGE_GRAPHS$` (`M32 Item 5`). */
-  graphs(): Promise<PropertyGraphSummary[]>;
-  /** List persisted declarative Row-Level Security policies in `FB_RLS_POLICIES$` (`M33 Item 5`). */
-  rlsPolicies(): Promise<RlsPolicyInfo[]>;
-  /** List persisted collaborative `RGA`/`OR-Map` CRDT documents in `FB_CRDT_DOCS$` (`M33 Item 5`). */
-  crdtDocs(): Promise<PersistedCrdtDocSummary[]>;
-  previewSchemaDiff(desiredSource: DeclarativeSchemaInput): Promise<SchemaSyncResult | null>;
-  applySchemaPush(
-    desiredSource: DeclarativeSchemaInput,
-    options?: { allowDestructive?: boolean },
-  ): Promise<SchemaSyncResult | null>;
-  verifyAuditChain(options?: {
-    tableName?: string;
-    verifyKey?: CryptoKey | string | Uint8Array;
-    signAlgorithm?: AuditSignAlgorithm;
-  }): Promise<AuditChainVerificationResult | null>;
-  mcpTools(options?: { allowWrites?: boolean }): McpToolDescriptor[];
-  prometheusMetrics(): Promise<string>;
-  adviseWorkload(extraQueries?: readonly string[]): Promise<WorkloadAdvisorReport | null>;
-  jobQueueStats(): Promise<JobQueueStats | null>;
-  toggleInspector(tab?: ReplInspectorTab): Promise<void>;
-  refreshInspector(): Promise<void>;
-  clear(): void;
-}
 
 import { createReplDomElements, type ReplDomHandles } from './repl-dom';
 import type {
@@ -177,9 +104,11 @@ import {
   fetchReplCrdtDocs,
   fetchReplEventProjections,
   fetchReplGraphs,
+  fetchReplIcebergTables,
   fetchReplIncrementalViews,
   fetchReplJobQueueStats,
   fetchReplJsonGinIndexes,
+  fetchReplLtreeIndexes,
   fetchReplRlsPolicies,
   fetchReplSpatialIndexes,
   fetchReplTemporalTables,
@@ -232,6 +161,8 @@ export function defineFirebirdRepl(
     private lastGraphs: PropertyGraphSummary[] = [];
     private lastRlsPolicies: RlsPolicyInfo[] = [];
     private lastCrdtDocs: PersistedCrdtDocSummary[] = [];
+    private lastIcebergTables: PersistedIcebergTableSummary[] = [];
+    private lastLtreeIndexes: LtreeIndexInfo[] = [];
     private lastSchemaDiff: SchemaSyncResult | null = null;
     private schemaDiffDraft = '';
     private lastMigrations: AppliedMigration[] = [];
@@ -423,7 +354,7 @@ export function defineFirebirdRepl(
     }
 
     private async loadSchemaTabData(options?: IntrospectOptions): Promise<SchemaIntrospection> {
-      const [schema, mvs, searchIdxs, spatialIdxs, tsPolicies, tmpTables, evProjs, ginIdxs, trgmIdxs, ivmViews, ageGraphs, rlsPols, crdtDocs] =
+      const [schema, mvs, searchIdxs, spatialIdxs, tsPolicies, tmpTables, evProjs, ginIdxs, trgmIdxs, ivmViews, ageGraphs, rlsPols, crdtDocs, icTables, ltIdxs] =
         await Promise.all([
           fetchReplSchema(this.db!, options),
           fetchReplMaterializedViews(this.db!),
@@ -438,6 +369,8 @@ export function defineFirebirdRepl(
           fetchReplGraphs(this.db!),
           fetchReplRlsPolicies(this.db!),
           fetchReplCrdtDocs(this.db!),
+          fetchReplIcebergTables(this.db!),
+          fetchReplLtreeIndexes(this.db!),
         ]);
       this.lastSchema = schema;
       this.lastMatViews = mvs;
@@ -452,6 +385,8 @@ export function defineFirebirdRepl(
       this.lastGraphs = ageGraphs;
       this.lastRlsPolicies = rlsPols;
       this.lastCrdtDocs = crdtDocs;
+      this.lastIcebergTables = icTables;
+      this.lastLtreeIndexes = ltIdxs;
       return schema;
     }
 
@@ -510,6 +445,8 @@ export function defineFirebirdRepl(
         lastGraphs: this.lastGraphs,
         lastRlsPolicies: this.lastRlsPolicies,
         lastCrdtDocs: this.lastCrdtDocs,
+        lastIcebergTables: this.lastIcebergTables,
+        lastLtreeIndexes: this.lastLtreeIndexes,
         lastSchemaDiff: this.lastSchemaDiff,
         schemaDiffDraft: this.schemaDiffDraft,
         lastMigrations: this.lastMigrations,
@@ -867,6 +804,20 @@ export function defineFirebirdRepl(
       this.lastCrdtDocs = await fetchReplCrdtDocs(this.db);
       if (this.isInspectorOpen && this.activeTab === 'schema') this.renderInspector();
       return this.lastCrdtDocs;
+    }
+
+    async icebergTables(): Promise<PersistedIcebergTableSummary[]> {
+      if (!this.db) return [];
+      this.lastIcebergTables = await fetchReplIcebergTables(this.db);
+      if (this.isInspectorOpen && this.activeTab === 'schema') this.renderInspector();
+      return this.lastIcebergTables;
+    }
+
+    async ltreeIndexes(): Promise<LtreeIndexInfo[]> {
+      if (!this.db) return [];
+      this.lastLtreeIndexes = await fetchReplLtreeIndexes(this.db);
+      if (this.isInspectorOpen && this.activeTab === 'schema') this.renderInspector();
+      return this.lastLtreeIndexes;
     }
 
     async previewSchemaDiff(desiredSource: DeclarativeSchemaInput): Promise<SchemaSyncResult | null> {

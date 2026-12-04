@@ -913,6 +913,68 @@ test.describe('<firebird-repl>', () => {
     expect(outcome.inspectorText).toContain('Collaborative CRDT Documents (FB_CRDT_DOCS$)');
   });
 
+  test('M34: inspects Apache Iceberg v2 Tables (FB_ICEBERG_TABLES$) & Hierarchical ltree Indexes (FB_LTREE_INDEX$) in <firebird-repl>', async ({
+    page,
+  }) => {
+    await page.goto('/no-isolation/browser-harness-frameworks-st');
+    await page.waitForFunction(() => Boolean((window as any).FB && (window as any).Frameworks));
+
+    const outcome = await page.evaluate(async () => {
+      const w = window as any;
+      w.Frameworks.FBRepl.defineFirebirdRepl();
+      const repl = document.createElement('firebird-repl') as any;
+      const db = new w.FB.FirebirdBrowser('memory://repl-m34');
+      repl.db = db;
+      document.getElementById('app')!.replaceChildren(repl);
+
+      await repl.run(
+        'CREATE TABLE ORG_TREE (ID INTEGER NOT NULL PRIMARY KEY, PATH VARCHAR(256) NOT NULL)',
+      );
+      await repl.run(`INSERT INTO ORG_TREE VALUES (1, 'Org.Eng.Database')`);
+
+      const emptyIc = await repl.icebergTables();
+      const emptyLt = await repl.ltreeIndexes();
+
+      const icTbl = await w.FB.createIcebergTable({
+        name: 'lake_orders',
+        catalogDb: db,
+      });
+      await icTbl.appendRows([{ id: 1, total: 99 }]);
+
+      const ltIdx = await w.FB.createLtreeIndex(db, {
+        table: 'ORG_TREE',
+        column: 'PATH',
+        keyColumn: 'ID',
+      });
+      ltIdx.dispose();
+
+      await repl.schema();
+      const activeIc = await repl.icebergTables();
+      const activeLt = await repl.ltreeIndexes();
+      const inspectorText = repl.shadowRoot?.querySelector('.inspector')?.textContent ?? '';
+
+      await db.close();
+      return {
+        emptyIcLen: emptyIc.length,
+        emptyLtLen: emptyLt.length,
+        activeIcName: activeIc[0]?.tableName ?? '',
+        activeIcRecords: activeIc[0]?.totalRecords ?? 0,
+        activeLtNodes: activeLt[0]?.nodeCount ?? 0,
+        activeLtDepth: activeLt[0]?.maxDepth ?? 0,
+        inspectorText,
+      };
+    });
+
+    expect(outcome.emptyIcLen).toBe(0);
+    expect(outcome.emptyLtLen).toBe(0);
+    expect(outcome.activeIcName).toBe('lake_orders');
+    expect(outcome.activeIcRecords).toBe(1);
+    expect(outcome.activeLtNodes).toBe(1);
+    expect(outcome.activeLtDepth).toBe(3);
+    expect(outcome.inspectorText).toContain('Apache Iceberg v2 Tables (FB_ICEBERG_TABLES$)');
+    expect(outcome.inspectorText).toContain('Hierarchical ltree Indexes (FB_LTREE_INDEX$)');
+  });
+
   test('takes a db property set before it was defined, and reports runs', async ({ page }) => {
     await page.goto('/no-isolation/browser-harness-frameworks-st');
     await page.waitForFunction(() => Boolean((window as any).FB && (window as any).Frameworks));

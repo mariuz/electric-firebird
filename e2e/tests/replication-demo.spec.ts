@@ -515,4 +515,30 @@ test.describe('Replication Simulator v2 (replication.html)', () => {
     await expect(page.locator('#event-feed')).toContainText('FB_RLS_POLICIES$');
     await expect(page.locator('#event-feed')).toContainText('FB_2PC_TX$');
   });
+
+  test('Scenario 28: Apache Iceberg v2 Lakehouse + pgwire LISTEN/NOTIFY & pgoutput, ltree / Range Exclusion, Blind-Index E2EE & Pool', async ({
+    page,
+  }) => {
+    await openReplicationSim(page);
+
+    await page
+      .locator('.scenario-card[data-scenario="iceberg-pgoutput-ltree-blindindex-pool"]')
+      .click();
+
+    await expect(page.locator('#primary-rows')).toContainText(
+      'Iceberg PgOutput Ltree BlindE2EE Pool Task #4',
+    );
+    await expect(page.locator('#replica-rows')).toContainText(
+      'Iceberg PgOutput Ltree BlindE2EE Pool Task #5',
+    );
+    await expect(page.locator('#code-inspector')).toContainText('createIcebergTable');
+    await expect(page.locator('#code-inspector')).toContainText('createLtreeIndex');
+    await expect(page.locator('#code-inspector')).toContainText('createSearchableEncryption');
+    await expect(page.locator('#code-inspector')).toContainText('createConnectionPool');
+    await expect(page.locator('#event-feed')).toContainText('Scenario 28');
+    await expect(page.locator('#event-feed')).toContainText('FB_ICEBERG_TABLES$');
+    await expect(page.locator('#event-feed')).toContainText('pgoutput');
+    await expect(page.locator('#event-feed')).toContainText('FB_LTREE_INDEX$');
+    await expect(page.locator('#event-feed')).toContainText('FB_BLIND_INDEX$');
+  });
 });

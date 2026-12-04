@@ -46,3 +46,8 @@ export * from './crdt-doc';
 export * from './parquet';
 export * from './rls-policy';
 export * from './distributed-tx';
+export * from './pgwire/pubsub-replication';
+export * from './iceberg';
+export * from './ltree-range';
+export * from './searchable-encryption';
+export * from './typeorm';
