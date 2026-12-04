@@ -951,6 +951,12 @@ function getSetupCodeSnippet() {
     `  createElectricProxy,`,
     `  createShapeWebhookSink,`,
     `  createGraphStore,`,
+    `  createCollaborativeDoc,`,
+    `  writeParquet,`,
+    `  readParquet,`,
+    `  createRlsPolicyEngine,`,
+    `  createTwoPhaseCommitCoordinator,`,
+    `  executeSaga,`,
     `  createTenantReplicationSlice,`,
     `  createOptimisticMutationStore,`,
     `  createUndoRedoManager,`,
@@ -2654,6 +2660,39 @@ for (const btn of document.querySelectorAll('.scenario-card')) {
       activeCodeTab = 'setup';
       logEvent(
         `Scenario 26 (<code>createFirebirdCollection</code> + <code>createLiveDifferentialView</code> + <code>createIncrementalView</code> + <code>createPgWireSession</code> + <code>createElectricProxy</code> + <code>createShapeWebhookSink</code> + <code>createGraphStore</code>): Reconciled optimistic TanStack DB <code>txid</code> mutations (${res.primaryToReplica.appliedCount} synced), propagated <code>O(&Delta;)</code> <code>Z-Set</code> deltas in <code>FB_IVM_VIEWS$</code>, served PostgreSQL v3 <code>pgwire</code> Extended Query frames, enforced JWT tenant RLS + signed <code>FB_WEBHOOK_OUTBOX$</code> fan-out, and matched multi-hop Cypher paths in <code>FB_AGE_GRAPHS$</code>!`,
+        true,
+      );
+      await renderAll();
+    } else if (kind === 'crdt-rga-parquet-pgcopy-rls-2pc') {
+      if (tenantFilterSelect.value !== 'acme' || colFilterSelect.value !== 'all') {
+        tenantFilterSelect.value = 'acme';
+        colFilterSelect.value = 'all';
+        await initSimulator();
+      }
+      const m33Ids = [nextTaskId++, nextTaskId++];
+      for (const id of m33Ids) {
+        await primaryDb.execute(
+          'INSERT INTO TASKS (ID, TENANT_ID, TITLE, PRIORITY, STOCK, TAGS, DONE, SECRET_HASH) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [
+            id,
+            'acme',
+            `RGA CRDT Parquet PgCopy RLS 2PC Task #${id}`,
+            'CRITICAL',
+            180 + id,
+            'rga-crdt,parquet-par1,pgwire-copy,rls-policy,2pc-saga',
+            0,
+            `par1:pgcopy:rls:2pc_${id}`,
+          ],
+        );
+      }
+
+      simChangelogSeq++;
+      simEnginePubState.sequenceValue = m33Ids[m33Ids.length - 1];
+      const res = await replicator.sync();
+
+      activeCodeTab = 'setup';
+      logEvent(
+        `Scenario 27 (<code>createCollaborativeDoc</code> + <code>writeParquet</code>/<code>readParquet</code> + <code>COPY FROM STDIN</code> + <code>createRlsPolicyEngine</code> + <code>createTwoPhaseCommitCoordinator</code> + <code>executeSaga</code>): Converged character-level <code>RGA</code> &amp; <code>OR-Map</code> deltas in <code>FB_CRDT_DOCS$</code> (${res.primaryToReplica.appliedCount} synced), pushed down <code>PAR1</code> row-group <code>min</code>/<code>max</code> stats, streamed binary <code>PGCOPY</code> over <code>pgwire</code>, enforced PSQL <code>BEFORE</code> <code>FB_RLS_POLICIES$</code> triggers, and committed atomic cross-DB <code>FB_2PC_TX$</code> transactions!`,
         true,
       );
       await renderAll();

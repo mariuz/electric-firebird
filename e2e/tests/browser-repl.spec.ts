@@ -854,6 +854,65 @@ test.describe('<firebird-repl>', () => {
     expect(outcome.inspectorText).toContain('Property Graphs — AGE (FB_AGE_GRAPHS$)');
   });
 
+  test('M33: inspects Row-Level Security Policies (FB_RLS_POLICIES$) & Collaborative CRDT Docs (FB_CRDT_DOCS$) in <firebird-repl>', async ({
+    page,
+  }) => {
+    await page.goto('/no-isolation/browser-harness-frameworks-st');
+    await page.waitForFunction(() => Boolean((window as any).FB && (window as any).Frameworks));
+
+    const outcome = await page.evaluate(async () => {
+      const w = window as any;
+      w.Frameworks.FBRepl.defineFirebirdRepl();
+      const repl = document.createElement('firebird-repl') as any;
+      const db = new w.FB.FirebirdBrowser('memory://repl-m33');
+      repl.db = db;
+      document.getElementById('app')!.replaceChildren(repl);
+
+      await repl.run(
+        'CREATE TABLE NOTES (ID INTEGER NOT NULL PRIMARY KEY, TENANT_ID VARCHAR(32) NOT NULL, BODY VARCHAR(256) NOT NULL)',
+      );
+
+      const emptyRls = await repl.rlsPolicies();
+      const emptyCrdt = await repl.crdtDocs();
+
+      const rls = await w.FB.createRlsPolicyEngine(db);
+      await rls.createPolicy({
+        name: 'tenant_isolation',
+        table: 'NOTES',
+        command: 'ALL',
+        usingExpr: "TENANT_ID = current_setting('app.tenant_id')",
+      });
+
+      const doc = await w.FB.createCollaborativeDoc(db, {
+        docId: 'spec-note-1',
+        peerId: 'tab-a',
+      });
+      doc.text('content').insert(0, 'Hello CRDT');
+      await doc.save();
+
+      await repl.schema();
+      const activeRls = await repl.rlsPolicies();
+      const activeCrdt = await repl.crdtDocs();
+      const inspectorText = repl.shadowRoot?.querySelector('.inspector')?.textContent ?? '';
+
+      await db.close();
+      return {
+        emptyRlsLen: emptyRls.length,
+        emptyCrdtLen: emptyCrdt.length,
+        activeRlsName: activeRls[0]?.name ?? '',
+        activeCrdtLen: activeCrdt[0]?.textLength ?? 0,
+        inspectorText,
+      };
+    });
+
+    expect(outcome.emptyRlsLen).toBe(0);
+    expect(outcome.emptyCrdtLen).toBe(0);
+    expect(outcome.activeRlsName).toBe('tenant_isolation');
+    expect(outcome.activeCrdtLen).toBe(10);
+    expect(outcome.inspectorText).toContain('Row-Level Security Policies (FB_RLS_POLICIES$)');
+    expect(outcome.inspectorText).toContain('Collaborative CRDT Documents (FB_CRDT_DOCS$)');
+  });
+
   test('takes a db property set before it was defined, and reports runs', async ({ page }) => {
     await page.goto('/no-isolation/browser-harness-frameworks-st');
     await page.waitForFunction(() => Boolean((window as any).FB && (window as any).Frameworks));

@@ -71,6 +71,10 @@ const INTERNAL_TABLES = new Set([
   'FB_AGE_GRAPHS$',
   'FB_AGE_NODES$',
   'FB_AGE_EDGES$',
+  'FB_CRDT_DOCS$',
+  'FB_RLS_POLICIES$',
+  'FB_2PC_TX$',
+  'FB_2PC_PARTICIPANT$',
   'ELECTRIC_WASM_CHANGES$',
   'ELECTRIC_WASM_META$',
   'ELECTRIC_SHAPES',
@@ -109,6 +113,7 @@ function isInternalTriggerName(name: string): boolean {
     upper.startsWith('FB_TTRG$') ||
     upper.startsWith('FB_EL_TRG$') ||
     upper.startsWith('FB_IVM_TRG$') ||
+    upper.startsWith('FB_RLS_TRG$') ||
     upper.startsWith('FB_OMIG_TRG$') ||
     upper.startsWith('ELECTRIC_TRIG$')
   );

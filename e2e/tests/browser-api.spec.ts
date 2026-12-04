@@ -4105,4 +4105,54 @@ test.describe('FirebirdBrowser', () => {
     expect(result.hasWebhookSink).toBe(true);
     expect(result.hasGraphStore).toBe(true);
   });
+
+  test('M33: RGA/OR-Map CRDTs, Apache Parquet PAR1 round-trip, pgwire COPY parser, SQL RLS compiler & 2PC/Saga in browser bundle', async ({
+    page,
+  }) => {
+    const result = await page.evaluate(async () => {
+      const w = window as any;
+      const docA = w.FB.createInMemoryCrdtDoc('d1', 'peerA');
+      const docB = w.FB.createInMemoryCrdtDoc('d1', 'peerB');
+      docA.text('body').insert(0, 'Hello');
+      docB.applyUpdate(docA.encodeUpdateSince());
+      docA.text('body').insert(5, ' World');
+      docB.text('body').insert(0, '>> ');
+      const deltaA = docA.encodeUpdateSince(docB.encodeStateVector());
+      const deltaB = docB.encodeUpdateSince(docA.encodeStateVector());
+      docA.applyUpdate(deltaB);
+      docB.applyUpdate(deltaA);
+
+      const parBytes = await w.FB.writeParquet([
+        { id: 1, name: 'Alpha' },
+        { id: 2, name: 'Beta' },
+      ]);
+      const parRead = await w.FB.readParquet(parBytes);
+      const copyIn = w.FB.parsePgCopyStatement('COPY items (id, name) FROM STDIN WITH (FORMAT csv, HEADER)');
+      const compiledRls = w.FB.compileRlsSqlExpression("tenant_id = current_setting('app.tenant_id')");
+
+      return {
+        convergedText: docA.text('body').toString() === docB.text('body').toString(),
+        finalText: docA.text('body').toString(),
+        parRows: parRead.rows.length,
+        copyDir: copyIn?.direction,
+        copyFmt: copyIn?.format,
+        hasRdbCtx: compiledRls.includes('RDB$GET_CONTEXT'),
+        hasCollabDoc: typeof w.FB.createCollaborativeDoc === 'function',
+        hasRlsEngine: typeof w.FB.createRlsPolicyEngine === 'function',
+        has2pc: typeof w.FB.createTwoPhaseCommitCoordinator === 'function',
+        hasSaga: typeof w.FB.executeSaga === 'function',
+      };
+    });
+
+    expect(result.convergedText).toBe(true);
+    expect(result.finalText).toBe('>> Hello World');
+    expect(result.parRows).toBe(2);
+    expect(result.copyDir).toBe('in');
+    expect(result.copyFmt).toBe('csv');
+    expect(result.hasRdbCtx).toBe(true);
+    expect(result.hasCollabDoc).toBe(true);
+    expect(result.hasRlsEngine).toBe(true);
+    expect(result.has2pc).toBe(true);
+    expect(result.hasSaga).toBe(true);
+  });
 });

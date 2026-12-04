@@ -34,6 +34,7 @@ import type {
   IncrementalViewInfo,
   JobQueueStats,
   JsonGinIndexInfo,
+  PersistedCrdtDocSummary,
   PropertyGraphSummary,
   ReplArrowInspectorInfo,
   ReplDatabase,
@@ -42,6 +43,7 @@ import type {
   ReplInspectorTab,
   ReplReplicationInfo,
   ReplSpatialIndexSummary,
+  RlsPolicyInfo,
   TemporalTableInfo,
   TimeSeriesPolicyInfo,
   TrigramIndexInfo,
@@ -115,6 +117,10 @@ export interface FirebirdReplElement extends HTMLElement {
   incrementalViews(): Promise<IncrementalViewInfo[]>;
   /** List persisted `AGE`-style labeled property graphs recorded in `FB_AGE_GRAPHS$` (`M32 Item 5`). */
   graphs(): Promise<PropertyGraphSummary[]>;
+  /** List persisted declarative Row-Level Security policies in `FB_RLS_POLICIES$` (`M33 Item 5`). */
+  rlsPolicies(): Promise<RlsPolicyInfo[]>;
+  /** List persisted collaborative `RGA`/`OR-Map` CRDT documents in `FB_CRDT_DOCS$` (`M33 Item 5`). */
+  crdtDocs(): Promise<PersistedCrdtDocSummary[]>;
   previewSchemaDiff(desiredSource: DeclarativeSchemaInput): Promise<SchemaSyncResult | null>;
   applySchemaPush(
     desiredSource: DeclarativeSchemaInput,
@@ -168,11 +174,13 @@ import {
   executeReplVerifyAuditChain,
   executeReplWorkloadAdvisor,
   exportReplPrometheusMetrics,
+  fetchReplCrdtDocs,
   fetchReplEventProjections,
   fetchReplGraphs,
   fetchReplIncrementalViews,
   fetchReplJobQueueStats,
   fetchReplJsonGinIndexes,
+  fetchReplRlsPolicies,
   fetchReplSpatialIndexes,
   fetchReplTemporalTables,
   fetchReplTimeSeriesPolicies,
@@ -222,6 +230,8 @@ export function defineFirebirdRepl(
     private lastTrigramIndexes: TrigramIndexInfo[] = [];
     private lastIncrementalViews: IncrementalViewInfo[] = [];
     private lastGraphs: PropertyGraphSummary[] = [];
+    private lastRlsPolicies: RlsPolicyInfo[] = [];
+    private lastCrdtDocs: PersistedCrdtDocSummary[] = [];
     private lastSchemaDiff: SchemaSyncResult | null = null;
     private schemaDiffDraft = '';
     private lastMigrations: AppliedMigration[] = [];
@@ -413,7 +423,7 @@ export function defineFirebirdRepl(
     }
 
     private async loadSchemaTabData(options?: IntrospectOptions): Promise<SchemaIntrospection> {
-      const [schema, mvs, searchIdxs, spatialIdxs, tsPolicies, tmpTables, evProjs, ginIdxs, trgmIdxs, ivmViews, ageGraphs] =
+      const [schema, mvs, searchIdxs, spatialIdxs, tsPolicies, tmpTables, evProjs, ginIdxs, trgmIdxs, ivmViews, ageGraphs, rlsPols, crdtDocs] =
         await Promise.all([
           fetchReplSchema(this.db!, options),
           fetchReplMaterializedViews(this.db!),
@@ -426,6 +436,8 @@ export function defineFirebirdRepl(
           fetchReplTrigramIndexes(this.db!),
           fetchReplIncrementalViews(this.db!),
           fetchReplGraphs(this.db!),
+          fetchReplRlsPolicies(this.db!),
+          fetchReplCrdtDocs(this.db!),
         ]);
       this.lastSchema = schema;
       this.lastMatViews = mvs;
@@ -438,6 +450,8 @@ export function defineFirebirdRepl(
       this.lastTrigramIndexes = trgmIdxs;
       this.lastIncrementalViews = ivmViews;
       this.lastGraphs = ageGraphs;
+      this.lastRlsPolicies = rlsPols;
+      this.lastCrdtDocs = crdtDocs;
       return schema;
     }
 
@@ -494,6 +508,8 @@ export function defineFirebirdRepl(
         lastTrigramIndexes: this.lastTrigramIndexes,
         lastIncrementalViews: this.lastIncrementalViews,
         lastGraphs: this.lastGraphs,
+        lastRlsPolicies: this.lastRlsPolicies,
+        lastCrdtDocs: this.lastCrdtDocs,
         lastSchemaDiff: this.lastSchemaDiff,
         schemaDiffDraft: this.schemaDiffDraft,
         lastMigrations: this.lastMigrations,
@@ -837,6 +853,20 @@ export function defineFirebirdRepl(
       this.lastGraphs = await fetchReplGraphs(this.db);
       if (this.isInspectorOpen && this.activeTab === 'schema') this.renderInspector();
       return this.lastGraphs;
+    }
+
+    async rlsPolicies(): Promise<RlsPolicyInfo[]> {
+      if (!this.db) return [];
+      this.lastRlsPolicies = await fetchReplRlsPolicies(this.db);
+      if (this.isInspectorOpen && this.activeTab === 'schema') this.renderInspector();
+      return this.lastRlsPolicies;
+    }
+
+    async crdtDocs(): Promise<PersistedCrdtDocSummary[]> {
+      if (!this.db) return [];
+      this.lastCrdtDocs = await fetchReplCrdtDocs(this.db);
+      if (this.isInspectorOpen && this.activeTab === 'schema') this.renderInspector();
+      return this.lastCrdtDocs;
     }
 
     async previewSchemaDiff(desiredSource: DeclarativeSchemaInput): Promise<SchemaSyncResult | null> {

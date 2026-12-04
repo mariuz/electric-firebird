@@ -33,6 +33,8 @@ import type { JsonGinIndexInfo } from '../jsonb-gin';
 import type { TrigramIndexInfo } from '../trigram';
 import type { IncrementalViewInfo } from '../ivm';
 import type { PropertyGraphSummary } from '../age-graph';
+import type { RlsPolicyInfo } from '../rls-policy';
+import type { PersistedCrdtDocSummary } from '../crdt-doc';
 
 export type {
   WorkloadAdvisorReport,
@@ -44,6 +46,8 @@ export type {
   TrigramIndexInfo,
   IncrementalViewInfo,
   PropertyGraphSummary,
+  RlsPolicyInfo,
+  PersistedCrdtDocSummary,
 };
 
 /** Persisted 2D Spatial R-Tree index summary (`FB_SPATIAL_INDEX$`) displayed in `<firebird-repl>` (`M29 Item 5`). */

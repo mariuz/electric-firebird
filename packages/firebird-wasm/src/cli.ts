@@ -69,6 +69,11 @@ import {
 } from './cli-m28-commands';
 import { runCliProjections, runCliServeApi } from './cli-m30-commands';
 import { runCliServePgWire } from './cli-m32-commands';
+import {
+  runCliExportParquet,
+  runCliImportParquet,
+  runCliInspectChangelog,
+} from './cli-m33-commands';
 export {
   startCliReplicationServer,
   type CliReplicationServerHandle,
@@ -126,6 +131,8 @@ Commands:
   serve-sync [uri]               Start HTTP/SSE replication & Arrow IPC server [--port <n>] [--api-key <k>] [--jwt-secret <s>] [--jwks-url <u >]
   export-arrow <uri> <sql>       Stream query results to an Apache Arrow IPC V5 file (--out <file.arrow> [--gzip] [--batch-size <n>])
   import-arrow <uri> <table>     Stream an Apache Arrow IPC V5 file into <table> (--in <file.arrow> [--gzip] [--create-table] [--pk <col>])
+  export-parquet <uri> <sql>     Export query results to an Apache Parquet PAR1 file (--out <file.parquet> [--gzip])
+  import-parquet <uri> <table>   Import an Apache Parquet PAR1 file into <table> (--in <file.parquet> [--create-table] [--pk <col>])
   schema-diff <from> <to>        Diff two schemas (.fdb/URI or .sql) and print DDL (--sql | --json)
   schema-push <target>           Declaratively push schema from --from <uriOrSqlFile> [--dry-run] [--allow-destructive] [--json]
   verify-audit <uri>             Verify cryptographic FB_AUDIT_LOG$ hash & Merkle chain [--sign-key <secret>] [--json]
@@ -873,43 +880,12 @@ export async function runCli(
         return 0;
       }
 
-      case 'inspect-changelog': {
-        const fileArg = positional[1];
-        if (!fileArg) {
-          err('Usage: firebird-wasm inspect-changelog <file> [--json]\n');
-          return 1;
-        }
-        const absFile = path.resolve(cwd, fileArg);
-        if (!fs.existsSync(absFile)) {
-          err(`Changelog file not found: ${absFile}\n`);
-          return 1;
-        }
-        const raw = fs.readFileSync(absFile);
-        const report = inspectChangelogBuffer(
-          new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength),
-        );
-        if (flags.get('json') === true) {
-          out(`${JSON.stringify(report, null, 2)}\n`);
-        } else {
-          out(
-            [
-              `Firebird Changelog Segment: ${path.basename(absFile)}`,
-              `  Version      : ${report.version}`,
-              `  Sequence     : ${report.sequence}`,
-              `  State        : ${report.stateName} (${report.state})`,
-              `  Database GUID: ${report.guid}`,
-              `  Blocks       : ${report.blockCount}`,
-              `  Transactions : ${report.transactions.length > 0 ? report.transactions.join(', ') : '(none)'}`,
-              `  Operations   : ${report.totalOperations}`,
-              ...Object.entries(report.opcodeCounts).map(
-                ([opName, count]) => `    - ${opName}: ${count}`,
-              ),
-              '',
-            ].join('\n'),
-          );
-        }
-        return 0;
-      }
+      case 'inspect-changelog':
+        return runCliInspectChangelog({
+          ...tableCtx,
+          err,
+          inspectChangelogBuffer,
+        });
 
       case 'repl':
         return runCliInteractiveRepl(devCtx);
@@ -957,6 +933,10 @@ export async function runCli(
         return runCliServeApi(tableCtx);
       case 'serve-pgwire':
         return runCliServePgWire(tableCtx);
+      case 'export-parquet':
+        return runCliExportParquet({ ...tableCtx, err });
+      case 'import-parquet':
+        return runCliImportParquet({ ...tableCtx, err });
 
       default: {
         err(`Unknown command "${cmd}". Run "firebird-wasm --help" for usage.\n`);

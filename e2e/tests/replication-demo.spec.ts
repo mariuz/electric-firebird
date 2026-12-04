@@ -489,4 +489,30 @@ test.describe('Replication Simulator v2 (replication.html)', () => {
     await expect(page.locator('#event-feed')).toContainText('FB_WEBHOOK_OUTBOX$');
     await expect(page.locator('#event-feed')).toContainText('FB_AGE_GRAPHS$');
   });
+
+  test('Scenario 27: Rich-Text RGA / OR-Map CRDTs + Apache Parquet PAR1, pgwire COPY, SQL RLS Policies & Distributed 2PC', async ({
+    page,
+  }) => {
+    await openReplicationSim(page);
+
+    await page
+      .locator('.scenario-card[data-scenario="crdt-rga-parquet-pgcopy-rls-2pc"]')
+      .click();
+
+    await expect(page.locator('#primary-rows')).toContainText(
+      'RGA CRDT Parquet PgCopy RLS 2PC Task #4',
+    );
+    await expect(page.locator('#replica-rows')).toContainText(
+      'RGA CRDT Parquet PgCopy RLS 2PC Task #5',
+    );
+    await expect(page.locator('#code-inspector')).toContainText('createCollaborativeDoc');
+    await expect(page.locator('#code-inspector')).toContainText('writeParquet');
+    await expect(page.locator('#code-inspector')).toContainText('createRlsPolicyEngine');
+    await expect(page.locator('#code-inspector')).toContainText('createTwoPhaseCommitCoordinator');
+    await expect(page.locator('#event-feed')).toContainText('Scenario 27');
+    await expect(page.locator('#event-feed')).toContainText('FB_CRDT_DOCS$');
+    await expect(page.locator('#event-feed')).toContainText('PGCOPY');
+    await expect(page.locator('#event-feed')).toContainText('FB_RLS_POLICIES$');
+    await expect(page.locator('#event-feed')).toContainText('FB_2PC_TX$');
+  });
 });

@@ -52,6 +52,14 @@ import {
   fetchPersistedGraphs,
   type PropertyGraphSummary,
 } from '../age-graph';
+import {
+  fetchPersistedRlsPolicies,
+  type RlsPolicyInfo,
+} from '../rls-policy';
+import {
+  fetchPersistedCrdtDocs,
+  type PersistedCrdtDocSummary,
+} from '../crdt-doc';
 import type { OptimisticMutationStore } from '../optimistic-store';
 import type { UndoRedoEntry, UndoRedoManager } from '../undo-redo';
 import type { ReplicationStats } from '../replication';
@@ -397,6 +405,8 @@ export function appendSpatialAndTimeSeriesSections(
     trigramIndexes?: readonly TrigramIndexInfo[];
     incrementalViews?: readonly IncrementalViewInfo[];
     graphs?: readonly PropertyGraphSummary[];
+    rlsPolicies?: readonly RlsPolicyInfo[];
+    crdtDocs?: readonly PersistedCrdtDocSummary[];
   },
 ): void {
   if (opts.spatialIndexes && opts.spatialIndexes.length > 0) {
@@ -551,6 +561,44 @@ export function appendSpatialAndTimeSeriesSections(
     gBox.append(gList);
     panel.append(gBox);
   }
+
+  if (opts.rlsPolicies && opts.rlsPolicies.length > 0) {
+    const rlsBox = el('div', 'schema-sub rls-policies-panel');
+    const title = el('div', 'schema-group-title');
+    title.textContent = 'Row-Level Security Policies (FB_RLS_POLICIES$)';
+    rlsBox.append(title);
+    const rlsList = el('ul', 'schema-list rls-policy-list');
+    for (const p of opts.rlsPolicies) {
+      const li = el('li', 'schema-meta-item rls-policy-item');
+      const nameSpan = el('span', 'col-name');
+      nameSpan.textContent = `${p.name} on ${p.table}`;
+      const badge = el('span', 'schema-badge');
+      badge.textContent = `${p.command}${p.roles.length > 0 ? ` · roles:${p.roles.join(',')}` : ''}`;
+      li.append(nameSpan, badge);
+      rlsList.append(li);
+    }
+    rlsBox.append(rlsList);
+    panel.append(rlsBox);
+  }
+
+  if (opts.crdtDocs && opts.crdtDocs.length > 0) {
+    const cdBox = el('div', 'schema-sub crdt-docs-panel');
+    const title = el('div', 'schema-group-title');
+    title.textContent = 'Collaborative CRDT Documents (FB_CRDT_DOCS$)';
+    cdBox.append(title);
+    const cdList = el('ul', 'schema-list crdt-doc-list');
+    for (const d of opts.crdtDocs) {
+      const li = el('li', 'schema-meta-item crdt-doc-item');
+      const nameSpan = el('span', 'col-name');
+      nameSpan.textContent = d.docId;
+      const badge = el('span', 'schema-badge');
+      badge.textContent = `ops:${d.opCount} · len:${d.textLength}`;
+      li.append(nameSpan, badge);
+      cdList.append(li);
+    }
+    cdBox.append(cdList);
+    panel.append(cdBox);
+  }
 }
 
 export async function fetchReplJsonGinIndexes(db: ReplDatabase): Promise<JsonGinIndexInfo[]> {
@@ -582,6 +630,22 @@ export async function fetchReplIncrementalViews(
 export async function fetchReplGraphs(db: ReplDatabase): Promise<PropertyGraphSummary[]> {
   try {
     return await fetchPersistedGraphs(createReplObjectQueryAdapter(db));
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchReplRlsPolicies(db: ReplDatabase): Promise<RlsPolicyInfo[]> {
+  try {
+    return await fetchPersistedRlsPolicies(createReplObjectQueryAdapter(db));
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchReplCrdtDocs(db: ReplDatabase): Promise<PersistedCrdtDocSummary[]> {
+  try {
+    return await fetchPersistedCrdtDocs(createReplObjectQueryAdapter(db));
   } catch {
     return [];
   }

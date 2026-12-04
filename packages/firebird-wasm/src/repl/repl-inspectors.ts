@@ -58,12 +58,14 @@ import type {
   EventProjectionStatus,
   IncrementalViewInfo,
   JsonGinIndexInfo,
+  PersistedCrdtDocSummary,
   PropertyGraphSummary,
   ReplArrowInspectorInfo,
   ReplDatabase,
   ReplInspectorTab,
   ReplReplicationInfo,
   ReplSpatialIndexSummary,
+  RlsPolicyInfo,
   TemporalTableInfo,
   TimeSeriesPolicyInfo,
   TrigramIndexInfo,
@@ -85,6 +87,8 @@ export interface ReplInspectorRenderContext {
   readonly lastTrigramIndexes?: readonly TrigramIndexInfo[];
   readonly lastIncrementalViews?: readonly IncrementalViewInfo[];
   readonly lastGraphs?: readonly PropertyGraphSummary[];
+  readonly lastRlsPolicies?: readonly RlsPolicyInfo[];
+  readonly lastCrdtDocs?: readonly PersistedCrdtDocSummary[];
   readonly lastSchemaDiff?: SchemaSyncResult | null;
   readonly schemaDiffDraft?: string;
   readonly lastMigrations: AppliedMigration[];
@@ -723,6 +727,8 @@ export function renderReplInspector(ctx: ReplInspectorRenderContext): void {
         trigramIndexes: ctx.lastTrigramIndexes,
         incrementalViews: ctx.lastIncrementalViews,
         graphs: ctx.lastGraphs,
+        rlsPolicies: ctx.lastRlsPolicies,
+        crdtDocs: ctx.lastCrdtDocs,
       });
 
       if (ctx.onPreviewSchemaDiff || ctx.lastSchemaDiff) {

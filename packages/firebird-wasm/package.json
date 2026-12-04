@@ -54,6 +54,10 @@
       "types": "./dist/pgwire/index.d.ts",
       "default": "./dist/pgwire/index.js"
     },
+    "./parquet": {
+      "types": "./dist/parquet.d.ts",
+      "default": "./dist/parquet.js"
+    },
     "./rxdb": {
       "types": "./dist/rxdb/index.d.ts",
       "default": "./dist/rxdb/index.js"

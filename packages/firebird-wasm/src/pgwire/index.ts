@@ -3,4 +3,5 @@
  */
 
 export * from './protocol';
+export * from './copy-catalog';
 export * from './server';

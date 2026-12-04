@@ -39,5 +39,10 @@ export {
 export * from './tanstack-db';
 export * from './ivm';
 export * from './pgwire/protocol';
+export * from './pgwire/copy-catalog';
 export * from './electric-proxy';
 export * from './age-graph';
+export * from './crdt-doc';
+export * from './parquet';
+export * from './rls-policy';
+export * from './distributed-tx';

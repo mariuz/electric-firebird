@@ -8,6 +8,15 @@
 
 import type { FieldInfo, QueryParams, QueryResult, Row } from '../types';
 import { rewritePositionalPlaceholders } from '../prisma';
+import {
+  encodePgCopyInResponse,
+  executePgCopyInPayload,
+  executePgCopyOut,
+  parsePgCopyStatement,
+  resolveCopyTableColumns,
+  translatePgCatalogQuery,
+  type ParsedCopyCommand,
+} from './copy-catalog';
 
 export const PG_PROTOCOL_V3 = 196608; // (3 << 16) | 0
 export const PG_SSL_REQUEST_CODE = 80877103;
@@ -347,6 +356,9 @@ export function translatePgCompatSql(
     };
   }
 
+  const pgCatalog = translatePgCatalogQuery(trimmed);
+  if (pgCatalog) return pgCatalog;
+
   // Standalone `SELECT <expr>` without `FROM` (e.g. `SELECT 1 + 1 AS sum` or `SELECT $1::text`)
   let fbSql = trimmed.replace(/::[a-zA-Z_][a-zA-Z0-9_]*(?:\[\])?/g, '');
   if (/^SELECT\b/i.test(fbSql) && !/\bFROM\b/i.test(fbSql)) {
@@ -391,7 +403,8 @@ export function createPgWireSession(
   const secretKey = options.secretKey ?? 0x51a7e32;
   const authMode = options.auth?.mode ?? 'trust';
 
-  let phase: 'startup' | 'await_password' | 'ready' | 'closed' = 'startup';
+  let phase: 'startup' | 'await_password' | 'ready' | 'copy_in' | 'closed' = 'startup';
+  let activeCopyIn: { cmd: ParsedCopyCommand; colsUpper: string[]; chunks: Uint8Array[] } | null = null;
   let authenticated = false;
   let username: string | null = null;
   let databaseName: string | null = null;
@@ -595,8 +608,69 @@ export function createPgWireSession(
           return { response: concatUint8(outFrames), closed: true };
         }
 
+        if (phase === 'copy_in' && activeCopyIn) {
+          if (msgType === 'd') {
+            activeCopyIn.chunks.push(new Uint8Array(body));
+            continue;
+          }
+          if (msgType === 'c') {
+            const ctx = activeCopyIn;
+            activeCopyIn = null;
+            phase = 'ready';
+            try {
+              const doneFrames = await executePgCopyInPayload(
+                db,
+                ctx.cmd,
+                ctx.colsUpper,
+                concatUint8(ctx.chunks),
+              );
+              outFrames.push(...doneFrames);
+            } catch (err) {
+              if (txStatus === 'T') txStatus = 'E';
+              outFrames.push(encodePgErrorResponse(err instanceof Error ? err.message : String(err)));
+            }
+            outFrames.push(encodePgReadyForQuery(txStatus));
+            continue;
+          }
+          if (msgType === 'f') {
+            const failMsg = readCString(body, 0).value || 'COPY from stdin failed';
+            activeCopyIn = null;
+            phase = 'ready';
+            if (txStatus === 'T') txStatus = 'E';
+            outFrames.push(encodePgErrorResponse(failMsg, '57014'), encodePgReadyForQuery(txStatus));
+            continue;
+          }
+        }
+
         if (msgType === 'Q') {
           const queryText = readCString(body, 0).value;
+          const copyCmd = parsePgCopyStatement(queryText);
+          if (copyCmd) {
+            try {
+              if (copyCmd.direction === 'in') {
+                const colsUpper = await resolveCopyTableColumns(
+                  db,
+                  copyCmd.table!.toUpperCase(),
+                  copyCmd.columns,
+                );
+                activeCopyIn = { cmd: copyCmd, colsUpper, chunks: [] };
+                phase = 'copy_in';
+                outFrames.push(encodePgCopyInResponse(copyCmd.format, colsUpper.length));
+                continue;
+              } else {
+                const copyOutFrames = await executePgCopyOut(db, copyCmd);
+                outFrames.push(...copyOutFrames, encodePgReadyForQuery(txStatus));
+                continue;
+              }
+            } catch (err) {
+              if (txStatus === 'T') txStatus = 'E';
+              outFrames.push(
+                encodePgErrorResponse(err instanceof Error ? err.message : String(err)),
+                encodePgReadyForQuery(txStatus),
+              );
+              continue;
+            }
+          }
           const parts = queryText
             .split(';')
             .map((s) => s.trim())

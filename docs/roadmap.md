@@ -2143,6 +2143,31 @@ Next-horizon improvements across **Replication**, **Speed & Performance**, **Int
 
 ---
 
+### M33 — Collaborative Rich-Text (`RGA`) & `OR-Map` CRDTs, Analytical Apache Parquet (`PAR1`) Engine, `pgwire` v3 `COPY` Streaming + `pg_catalog`, Declarative SQL Row-Level Security (`RLS`) & Distributed `2PC` / Saga Coordinator
+
+- [x] **1. Collaborative Rich-Text (`RGA`) & Nested JSON (`OR-Map`) Document CRDTs (`createCollaborativeDoc`, `FB_CRDT_DOCS$`).**
+      Add character- and block-level Replicated Growable Array (`RGA`) sequence CRDTs and nested `OR-Map` JSON document CRDTs persisted in
+      `FB_CRDT_DOCS$`, supporting compact causal state-vector delta sync (`encodeStateVector`, `encodeUpdateSince`, `applyUpdate`), relative
+      cursor anchoring across concurrent edits, and `createRichCrdtConflictResolver` for `replicateDatabases()`.
+- [x] **2. Zero-Dependency Apache Parquet (`PAR1`) Reader, Writer & Virtual Table Pushdown (`readParquet`, `writeParquet` & CLI `export-parquet` / `import-parquet`).**
+      Ship a pure-TypeScript Apache Parquet (`PAR1`) columnar encoder & decoder supporting Thrift compact-protocol `FileMetaData`,
+      `INT32` / `INT64` / `DOUBLE` / `BOOLEAN` / `UTF8` (`BYTE_ARRAY`) data pages, RLE/Bit-Packed null definition levels, dictionary
+      encoding, row-group `min`/`max` statistics predicate pushdown, `exportParquet` / `loadParquet`, and CLI `export-parquet` / `import-parquet`.
+- [x] **3. PostgreSQL `pgwire` v3 `COPY FROM STDIN` / `COPY TO STDOUT` Streaming & `pg_catalog` GUI Introspection.**
+      Extend `createPgWireSession` / `createPgWireServer` with wire-level `COPY ... FROM STDIN` (`CopyInResponse` `'G'`, `CopyData` `'d'`,
+      `CopyDone` `'c'`, `CopyFail` `'f'`) and `COPY ... TO STDOUT` (`CopyOutResponse` `'H'`) in CSV, TSV, and binary `PGCOPY` formats, plus
+      `pg_catalog.pg_class` / `pg_namespace` / `pg_attribute` / `pg_index` catalog compatibility.
+- [x] **4. Declarative Postgres-Style Row-Level Security Engine (`createRlsPolicyEngine`, `FB_RLS_POLICIES$`).**
+      Add database-enforced `ENABLE ROW LEVEL SECURITY` policies (`FOR ALL | SELECT | INSERT | UPDATE | DELETE`, `USING (...)`,
+      `WITH CHECK (...)`) persisted in `FB_RLS_POLICIES$`: bind session claims via `setSessionContext` (`RDB$SET_CONTEXT('USER_SESSION', ...)`),
+      enforce `WITH CHECK` / `USING` on mutations via generated PSQL `BEFORE` triggers, and rewrite `SELECT` queries automatically.
+- [x] **5. Distributed Two-Phase Commit (`2PC`) & Compensating Saga Coordinator (`createTwoPhaseCommitCoordinator`, `FB_2PC_TX$`), `<firebird-repl>` RLS/CRDT Inspector & Scenario 27.**
+      Add atomic cross-database / cross-shard `2PC` transactions (`prepare` -> durable `FB_2PC_TX$` coordinator log -> `commit` / `rollback`
+      + crash-recovery `recoverPending()`) and `executeSaga()`, surface `<firebird-repl>` `repl.rlsPolicies()` & `repl.crdtDocs()` inspectors,
+      add Simulator **Scenario 27** (`crdt-rga-parquet-pgcopy-rls-2pc`), and keep every non-test `.ts` file strictly `< 1,000` lines.
+
+---
+
 ## 5. Test coverage added alongside this review
 
 `src/browser/` was excluded from Jest and had no browser tests.  It now has 73
