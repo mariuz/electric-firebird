@@ -34,7 +34,28 @@ emsymbolizer -s dwarf build/firebird-embedded.wasm 0x1c4d36
 
 It prints the full inline chain, innermost first.
 
-## Reproducing without a browser
+## A debug build in one step
+
+```bash
+source third_party/emsdk/emsdk_env.sh
+cd packages/firebird-wasm/wasm
+./build.sh --variant single --debug      # or --variant threads, or both
+```
+
+`--debug` builds with `FB_WASM_DEBUG=ON` and `FB_WASM_SANITIZE=safe-heap-wasm` into
+build trees of its own (`build-debug`, `build-st-debug`), so the release build's objects
+stay as they are, and writes to `dist/wasm-debug/`. The engine there is a drop-in for the
+release one, about 32 MB of `.wasm` against 9.4, with function names in stack traces and
+every load and store checked: an out-of-bounds or null access stops with a message at the
+instruction that made it, instead of trapping wherever the bad pointer leads.
+
+`safe-heap-wasm` is `SAFE_HEAP=2`, not `safe-heap`'s `SAFE_HEAP=1`. The stricter level
+also traps on misaligned accesses, and the engine makes one while it starts
+(`Aborted(alignment fault)` before the first query), so `SAFE_HEAP=1` never gets
+further. A misaligned access is legal in WebAssembly, only slower, so the bounds-only level
+is the one that can find a memory-safety bug.
+
+
 
 The artifact runs under Node (`ENVIRONMENT` includes `node`), which iterates
 far faster than Playwright:

@@ -577,16 +577,24 @@ endif()
 # safe-heap  Binaryen instruments every load/store to trap on out-of-bounds or
 #            misaligned access.  Applied at link time only, so it relinks from
 #            existing objects in seconds.
+# safe-heap-wasm  The same with SAFE_HEAP=2: out-of-bounds and null accesses
+#            trap, misaligned ones don't (WebAssembly allows them).  The engine
+#            makes a misaligned access while it starts, which stops safe-heap
+#            before it can reach anything else; this is the one to hunt an
+#            out-of-bounds trap with (build.sh --debug).
 # address    Full AddressSanitizer.  Names the write that corrupts a block and
 #            the allocation it belongs to, which safe-heap cannot.  Needs every
 #            translation unit recompiled and a much larger heap for the shadow
 #            memory, so it is a slow full rebuild.
-set(FB_WASM_SANITIZE "none" CACHE STRING "Memory error detection: none|safe-heap|address")
-set_property(CACHE FB_WASM_SANITIZE PROPERTY STRINGS none safe-heap address)
+set(FB_WASM_SANITIZE "none" CACHE STRING "Memory error detection: none|safe-heap|safe-heap-wasm|address")
+set_property(CACHE FB_WASM_SANITIZE PROPERTY STRINGS none safe-heap safe-heap-wasm address)
 
 if(FB_WASM_SANITIZE STREQUAL "safe-heap")
   message(STATUS "FB_WASM_SANITIZE=safe-heap: trapping on bad loads/stores")
   list(APPEND EMSCRIPTEN_LINK_FLAGS "-s SAFE_HEAP=1")
+elseif(FB_WASM_SANITIZE STREQUAL "safe-heap-wasm")
+  message(STATUS "FB_WASM_SANITIZE=safe-heap-wasm: trapping on out-of-bounds loads/stores")
+  list(APPEND EMSCRIPTEN_LINK_FLAGS "-s SAFE_HEAP=2")
 elseif(FB_WASM_SANITIZE STREQUAL "address")
   message(STATUS "FB_WASM_SANITIZE=address: AddressSanitizer enabled")
   # ASan must be on the compile line for every TU as well as the link line.
