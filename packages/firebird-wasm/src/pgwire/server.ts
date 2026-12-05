@@ -1,10 +1,13 @@
 /**
- * pgwire/server.ts – Node TCP & WebSocket PostgreSQL v3 Wire Protocol Server
- * (`createPgWireServer`) (`M32 Item 3`).
+ * pgwire/server.ts – Node TCP, TLS (`SSLRequest`) & WebSocket PostgreSQL v3 Wire Protocol Server
+ * (`createPgWireServer`) (`M32 Item 3` & `M35 Item 3`).
  */
 
 import * as net from 'node:net';
+import * as tls from 'node:tls';
+import type { Duplex } from 'node:stream';
 import {
+  PG_SSL_REQUEST_CODE,
   createPgWireSession,
   type PgWireDatabase,
   type PgWireSessionOptions,
@@ -13,6 +16,11 @@ import {
   createPgWirePubSubHub,
   type PgWirePubSubHub,
 } from './pubsub-replication';
+import {
+  createPgCancelRegistry,
+  type PgCancelRegistry,
+  type PgWirePoolerHandle,
+} from './scram-pool';
 
 export interface PgWireWebSocketLike {
   send(data: Uint8Array): void;
@@ -29,6 +37,10 @@ export interface CreatePgWireServerOptions extends PgWireSessionOptions {
   readonly port?: number;
   /** TCP bind host. @default '127.0.0.1' */
   readonly host?: string;
+  /** Optional TLS server options; when set, `SSLRequest` (`80877103`) replies `'S'` and upgrades via `node:tls`. */
+  readonly tls?: tls.TlsOptions;
+  /** Optional `PgBouncer`-style pooler multiplexing client sessions onto pooled backend connections. */
+  readonly pooler?: PgWirePoolerHandle;
 }
 
 export interface PgWireServerHandle {
@@ -36,13 +48,15 @@ export interface PgWireServerHandle {
   readonly port: number;
   readonly activeConnections: number;
   readonly pubSubHub: PgWirePubSubHub;
+  readonly cancelRegistry: PgCancelRegistry;
+  readonly tlsEnabled: boolean;
   /** Attach a binary WebSocket client speaking `pgwire` v3 frames. */
   attachWebSocket(ws: PgWireWebSocketLike): void;
   close(): Promise<void>;
 }
 
 /**
- * Start a PostgreSQL v3 wire protocol TCP server backed by `FirebirdDatabase` (`M32 Item 3`).
+ * Start a PostgreSQL v3 wire protocol TCP/TLS server backed by `FirebirdDatabase` (`M32 Item 3` & `M35 Item 3`).
  */
 export async function createPgWireServer(
   db: PgWireDatabase,
@@ -50,50 +64,96 @@ export async function createPgWireServer(
 ): Promise<PgWireServerHandle> {
   const host = options.host ?? '127.0.0.1';
   const requestedPort = options.port ?? 5432;
-  const sockets = new Set<net.Socket>();
+  const sockets = new Set<Duplex>();
   const sharedHub = options.pubSubHub ?? createPgWirePubSubHub();
+  const sharedCancel = options.cancelRegistry ?? createPgCancelRegistry();
   let pidSeq = options.backendPid ?? 5000;
 
-  const server = net.createServer((socket) => {
-    sockets.add(socket);
-    socket.setNoDelay(true);
-    const session = createPgWireSession(db, {
+  const bindSessionToStream = (stream: Duplex, rawSocket: net.Socket): void => {
+    const clientDb = options.pooler ? options.pooler.createClientSessionDb() : null;
+    const targetDb: PgWireDatabase = clientDb ?? db;
+    const pid = ++pidSeq;
+    const secretKey = ((pid * 2654435761) >>> 0) & 0x7fffffff;
+
+    const session = createPgWireSession(targetDb, {
       ...options,
       pubSubHub: sharedHub,
-      backendPid: ++pidSeq,
+      cancelRegistry: sharedCancel,
+      backendPid: pid,
+      secretKey,
       onAsyncFrame(frame) {
-        if (!socket.destroyed) {
-          socket.write(Buffer.from(frame.buffer, frame.byteOffset, frame.byteLength));
+        if (!stream.destroyed) {
+          stream.write(Buffer.from(frame.buffer, frame.byteOffset, frame.byteLength));
         }
       },
     });
 
     let queue = Promise.resolve();
-    socket.on('data', (buf: Buffer) => {
+    stream.on('data', (buf: Buffer) => {
       const chunk = new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
       queue = queue
         .then(async () => {
           const { response, closed } = await session.feed(chunk);
-          if (response.byteLength > 0 && !socket.destroyed) {
-            socket.write(Buffer.from(response.buffer, response.byteOffset, response.byteLength));
+          if (response.byteLength > 0 && !stream.destroyed) {
+            stream.write(Buffer.from(response.buffer, response.byteOffset, response.byteLength));
           }
-          if (closed && !socket.destroyed) {
-            socket.end();
+          if (closed && !stream.destroyed) {
+            stream.end();
           }
         })
         .catch(() => {
-          if (!socket.destroyed) socket.destroy();
+          if (!rawSocket.destroyed) rawSocket.destroy();
         });
     });
 
-    socket.on('close', () => {
+    const cleanup = () => {
       session.dispose();
-      sockets.delete(socket);
-    });
-    socket.on('error', () => {
-      session.dispose();
-      sockets.delete(socket);
-    });
+      if (clientDb) {
+        void clientDb.releaseClient();
+      }
+      sockets.delete(stream);
+      sockets.delete(rawSocket);
+    };
+    stream.on('close', cleanup);
+    stream.on('error', cleanup);
+  };
+
+  const server = net.createServer((rawSocket) => {
+    sockets.add(rawSocket);
+    rawSocket.setNoDelay(true);
+
+    if (!options.tls) {
+      bindSessionToStream(rawSocket, rawSocket);
+      return;
+    }
+
+    // Peek first 8 bytes to detect `SSLRequest` (`80877103`) when TLS is configured
+    let preBuf = Buffer.alloc(0);
+    const onInitialData = (chunk: Buffer) => {
+      preBuf = Buffer.concat([preBuf, chunk]);
+      if (preBuf.byteLength < 8) return;
+      rawSocket.removeListener('data', onInitialData);
+
+      const len = preBuf.readInt32BE(0);
+      const code = preBuf.readInt32BE(4);
+      if (len === 8 && code === PG_SSL_REQUEST_CODE) {
+        rawSocket.write(Buffer.from('S', 'ascii'));
+        const leftover = preBuf.subarray(8);
+        const tlsSocket = new tls.TLSSocket(rawSocket, {
+          isServer: true,
+          ...options.tls,
+        });
+        sockets.add(tlsSocket);
+        bindSessionToStream(tlsSocket, rawSocket);
+        if (leftover.byteLength > 0) {
+          tlsSocket.unshift(leftover);
+        }
+      } else {
+        bindSessionToStream(rawSocket, rawSocket);
+        rawSocket.emit('data', preBuf);
+      }
+    };
+    rawSocket.on('data', onInitialData);
   });
 
   await new Promise<void>((resolve, reject) => {
@@ -111,14 +171,21 @@ export async function createPgWireServer(
     host,
     port: boundPort,
     pubSubHub: sharedHub,
+    cancelRegistry: sharedCancel,
+    tlsEnabled: Boolean(options.tls),
     get activeConnections() {
       return sockets.size;
     },
     attachWebSocket(ws: PgWireWebSocketLike): void {
-      const session = createPgWireSession(db, {
+      const clientDb = options.pooler ? options.pooler.createClientSessionDb() : null;
+      const pid = ++pidSeq;
+      const secretKey = ((pid * 2654435761) >>> 0) & 0x7fffffff;
+      const session = createPgWireSession(clientDb ?? db, {
         ...options,
         pubSubHub: sharedHub,
-        backendPid: ++pidSeq,
+        cancelRegistry: sharedCancel,
+        backendPid: pid,
+        secretKey,
         onAsyncFrame(frame) {
           ws.send(frame);
         },
@@ -139,7 +206,10 @@ export async function createPgWireServer(
         queue = queue.then(async () => {
           const { response, closed } = await session.feed(bytes);
           if (response.byteLength > 0) ws.send(response);
-          if (closed) ws.close();
+          if (closed) {
+            if (clientDb) await clientDb.releaseClient();
+            ws.close();
+          }
         });
       };
       if (typeof ws.on === 'function') ws.on('message', onMsg);

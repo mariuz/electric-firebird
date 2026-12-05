@@ -90,6 +90,10 @@
       "types": "./dist/typeorm/index.d.ts",
       "default": "./dist/typeorm/index.js"
     },
+    "./sequelize": {
+      "types": "./dist/sequelize/index.d.ts",
+      "default": "./dist/sequelize/index.js"
+    },
     "./vector": {
       "types": "./dist/vector/index.d.ts",
       "default": "./dist/vector/index.js"

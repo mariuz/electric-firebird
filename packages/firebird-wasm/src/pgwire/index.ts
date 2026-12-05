@@ -5,4 +5,5 @@
 export * from './protocol';
 export * from './copy-catalog';
 export * from './pubsub-replication';
+export * from './scram-pool';
 export * from './server';

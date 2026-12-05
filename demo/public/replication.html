@@ -540,6 +540,10 @@
           <strong>28. Apache Iceberg v2 Lakehouse + <code>pgwire</code> <code>LISTEN</code>/<code>NOTIFY</code> &amp; <code>pgoutput</code>, <code>ltree</code> / Range Exclusion, Blind-Index E2EE &amp; Pool</strong>
           <span>Time-travel <code>createIcebergTable()</code> snapshots, stream <code>START_REPLICATION</code> <code>pgoutput</code> + <code>NOTIFY</code>, query <code>createLtreeIndex()</code> + <code>createRangeExclusionIndex()</code>, search <code>createSearchableEncryption()</code>, and pool TypeORM!</span>
         </button>
+        <button type="button" class="scenario-card" data-scenario="ingest-cowbranch-scram-sparsevec-hll">
+          <strong>29. Electric Write-Path Ingest + CoW Branching &amp; 3-Way Merge, <code>pgwire</code> <code>SCRAM-SHA-256</code> &amp; Pooler, <code>SPARSEVEC</code>/<code>ColBERT</code>/<code>PQ</code> &amp; OLAP Sketches</strong>
+          <span>Deduplicate <code>createElectricIngestServer()</code> mutators in <code>FB_MUTATION_LEDGER$</code>, 3-way merge <code>createBranchManager()</code>, verify <code>SCRAM-SHA-256</code> + <code>createPgWirePooler()</code>, rank <code>SPARSEVEC</code>/<code>ColBERT</code>/<code>PQ</code>, and merge <code>HLL</code>/<code>T-Digest</code> + Sequelize!</span>
+        </button>
       </section>
 
       <!-- Dual Database Nodes Grid -->

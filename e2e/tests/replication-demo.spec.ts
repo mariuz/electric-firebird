@@ -541,4 +541,30 @@ test.describe('Replication Simulator v2 (replication.html)', () => {
     await expect(page.locator('#event-feed')).toContainText('FB_LTREE_INDEX$');
     await expect(page.locator('#event-feed')).toContainText('FB_BLIND_INDEX$');
   });
+
+  test('Scenario 29: Electric Write-Path Ingest + CoW Branching & 3-Way Merge, pgwire SCRAM-SHA-256 & Pooler, SPARSEVEC/ColBERT/PQ & OLAP Sketches', async ({
+    page,
+  }) => {
+    await openReplicationSim(page);
+
+    await page
+      .locator('.scenario-card[data-scenario="ingest-cowbranch-scram-sparsevec-hll"]')
+      .click();
+
+    await expect(page.locator('#primary-rows')).toContainText(
+      'Ingest CoW SCRAM SparseVec HLL Task #4',
+    );
+    await expect(page.locator('#replica-rows')).toContainText(
+      'Ingest CoW SCRAM SparseVec HLL Task #5',
+    );
+    await expect(page.locator('#code-inspector')).toContainText('createElectricIngestServer');
+    await expect(page.locator('#code-inspector')).toContainText('createBranchManager');
+    await expect(page.locator('#code-inspector')).toContainText('createPqVectorIndex');
+    await expect(page.locator('#code-inspector')).toContainText('createSketchStore');
+    await expect(page.locator('#event-feed')).toContainText('Scenario 29');
+    await expect(page.locator('#event-feed')).toContainText('FB_MUTATION_LEDGER$');
+    await expect(page.locator('#event-feed')).toContainText('FB_BRANCHES$');
+    await expect(page.locator('#event-feed')).toContainText('SCRAM-SHA-256');
+    await expect(page.locator('#event-feed')).toContainText('FB_SKETCHES$');
+  });
 });

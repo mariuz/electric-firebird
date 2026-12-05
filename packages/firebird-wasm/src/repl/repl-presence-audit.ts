@@ -68,6 +68,14 @@ import {
   fetchPersistedLtreeIndexes,
   type LtreeIndexInfo,
 } from '../ltree-range';
+import {
+  fetchPersistedBranches,
+  type PersistedDatabaseBranch,
+} from '../cow-branch';
+import {
+  fetchPersistedSketches,
+  type PersistedSketchSummary,
+} from '../olap-sketches';
 import type { OptimisticMutationStore } from '../optimistic-store';
 import type { UndoRedoEntry, UndoRedoManager } from '../undo-redo';
 import type { ReplicationStats } from '../replication';
@@ -417,6 +425,8 @@ export function appendSpatialAndTimeSeriesSections(
     crdtDocs?: readonly PersistedCrdtDocSummary[];
     icebergTables?: readonly PersistedIcebergTableSummary[];
     ltreeIndexes?: readonly LtreeIndexInfo[];
+    branches?: readonly PersistedDatabaseBranch[];
+    sketches?: readonly PersistedSketchSummary[];
   },
 ): void {
   if (opts.spatialIndexes && opts.spatialIndexes.length > 0) {
@@ -646,6 +656,60 @@ export function appendSpatialAndTimeSeriesSections(
     }
     ltBox.append(ltList);
     panel.append(ltBox);
+  }
+
+  if (opts.branches && opts.branches.length > 0) {
+    const brBox = el('div', 'schema-sub cow-branches-panel');
+    const title = el('div', 'schema-group-title');
+    title.textContent = 'Copy-on-Write Database Branches (FB_BRANCHES$)';
+    brBox.append(title);
+    const brList = el('ul', 'schema-list cow-branch-list');
+    for (const b of opts.branches) {
+      const li = el('li', 'schema-meta-item cow-branch-item');
+      const nameSpan = el('span', 'col-name');
+      nameSpan.textContent = `${b.isActive ? '* ' : ''}${b.name}${b.parentBranch ? ` ← ${b.parentBranch}` : ''}`;
+      const badge = el('span', 'schema-badge');
+      badge.textContent = `head:${b.headCommitId} · dirty:${b.dirtyPages} · shared:${b.sharedPages}`;
+      li.append(nameSpan, badge);
+      brList.append(li);
+    }
+    brBox.append(brList);
+    panel.append(brBox);
+  }
+
+  if (opts.sketches && opts.sketches.length > 0) {
+    const skBox = el('div', 'schema-sub olap-sketches-panel');
+    const title = el('div', 'schema-group-title');
+    title.textContent = 'Probabilistic OLAP Sketches (FB_SKETCHES$)';
+    skBox.append(title);
+    const skList = el('ul', 'schema-list olap-sketch-list');
+    for (const s of opts.sketches) {
+      const li = el('li', 'schema-meta-item olap-sketch-item');
+      const nameSpan = el('span', 'col-name');
+      nameSpan.textContent = `${s.name} [${s.kind.toUpperCase()}]`;
+      const badge = el('span', 'schema-badge');
+      badge.textContent = `${s.estimateSummary} · updates:${s.totalUpdates}`;
+      li.append(nameSpan, badge);
+      skList.append(li);
+    }
+    skBox.append(skList);
+    panel.append(skBox);
+  }
+}
+
+export async function fetchReplBranches(db: ReplDatabase): Promise<PersistedDatabaseBranch[]> {
+  try {
+    return await fetchPersistedBranches(createReplObjectQueryAdapter(db));
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchReplSketches(db: ReplDatabase): Promise<PersistedSketchSummary[]> {
+  try {
+    return await fetchPersistedSketches(createReplObjectQueryAdapter(db));
+  } catch {
+    return [];
   }
 }
 

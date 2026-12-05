@@ -963,6 +963,12 @@ function getSetupCodeSnippet() {
     `  createSearchableEncryption,`,
     `  createConnectionPool,`,
     `  createFirebirdTypeOrmDriver,`,
+    `  createElectricIngestServer,`,
+    `  createBranchManager,`,
+    `  createPgWirePooler,`,
+    `  createPqVectorIndex,`,
+    `  createSketchStore,`,
+    `  createFirebirdSequelizeDialect,`,
     `  createTenantReplicationSlice,`,
     `  createOptimisticMutationStore,`,
     `  createUndoRedoManager,`,
@@ -2732,6 +2738,39 @@ for (const btn of document.querySelectorAll('.scenario-card')) {
       activeCodeTab = 'setup';
       logEvent(
         `Scenario 28 (<code>createIcebergTable</code> + <code>START_REPLICATION pgoutput</code> + <code>createLtreeIndex</code> + <code>createRangeExclusionIndex</code> + <code>createSearchableEncryption</code> + <code>createConnectionPool</code>): Time-traveled Apache Iceberg v2 snapshots in <code>FB_ICEBERG_TABLES$</code> (${res.primaryToReplica.appliedCount} synced), streamed <code>pgoutput</code> + <code>NotificationResponse</code> frames over <code>pgwire</code>, matched <code>lquery</code> in <code>FB_LTREE_INDEX$</code> + PSQL interval exclusion in <code>FB_EXCLUSION_INDEX$</code>, queried <code>FB_BLIND_INDEX$</code> Bloom trapdoors, and pooled <code>createFirebirdTypeOrmDriver()</code>!`,
+        true,
+      );
+      await renderAll();
+    } else if (kind === 'ingest-cowbranch-scram-sparsevec-hll') {
+      if (tenantFilterSelect.value !== 'acme' || colFilterSelect.value !== 'all') {
+        tenantFilterSelect.value = 'acme';
+        colFilterSelect.value = 'all';
+        await initSimulator();
+      }
+      const m35Ids = [nextTaskId++, nextTaskId++];
+      for (const id of m35Ids) {
+        await primaryDb.execute(
+          'INSERT INTO TASKS (ID, TENANT_ID, TITLE, PRIORITY, STOCK, TAGS, DONE, SECRET_HASH) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [
+            id,
+            'acme',
+            `Ingest CoW SCRAM SparseVec HLL Task #${id}`,
+            'CRITICAL',
+            200 + id,
+            'electric-ingest,cow-branch,scram-sha256,sparsevec-colbert-pq,hll-tdigest',
+            0,
+            `ingest:cow:scram:pq:hll_${id}`,
+          ],
+        );
+      }
+
+      simChangelogSeq++;
+      simEnginePubState.sequenceValue = m35Ids[m35Ids.length - 1];
+      const res = await replicator.sync();
+
+      activeCodeTab = 'setup';
+      logEvent(
+        `Scenario 29 (<code>createElectricIngestServer</code> + <code>createBranchManager</code> + <code>SCRAM-SHA-256</code> / <code>createPgWirePooler</code> + <code>parseSparseVec</code> / <code>colbertMaxSim</code> / <code>createPqVectorIndex</code> + <code>createSketchStore</code> + <code>createFirebirdSequelizeDialect</code>): Deduplicated write-path mutators in <code>FB_MUTATION_LEDGER$</code> (${res.primaryToReplica.appliedCount} synced), 3-way merged CoW database branches in <code>FB_BRANCHES$</code>, authenticated <code>pgwire</code> <code>SCRAM-SHA-256</code> over <code>PgBouncer</code> transaction pooling, scored <code>SPARSEVEC</code> + <code>ColBERT</code> + <code>FB_VECTOR_PQ$</code>, and merged <code>HyperLogLog</code> / <code>T-Digest</code> sketches in <code>FB_SKETCHES$</code>!`,
         true,
       );
       await renderAll();

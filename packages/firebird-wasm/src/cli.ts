@@ -75,6 +75,7 @@ import {
   runCliInspectChangelog,
 } from './cli-m33-commands';
 import { runCliExportIceberg } from './cli-m34-commands';
+import { runCliBranch } from './cli-m35-commands';
 export {
   startCliReplicationServer,
   type CliReplicationServerHandle,
@@ -945,6 +946,8 @@ export async function runCli(
           err,
           createFsStore: createFsObjectStoreAdapter,
         });
+      case 'branch':
+        return runCliBranch({ ...tableCtx, err });
 
       default: {
         err(`Unknown command "${cmd}". Run "firebird-wasm --help" for usage.\n`);

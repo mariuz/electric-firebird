@@ -2194,6 +2194,32 @@ Next-horizon improvements across **Replication**, **Speed & Performance**, **Int
 
 ---
 
+### M35 — Electric Write-Path Ingest & Custom Mutators, Copy-on-Write Database Branching & 3-Way Merge, `pgwire` `SCRAM-SHA-256` + TLS & `PgBouncer` Multiplexing, `SPARSEVEC` / `ColBERT` / `PQ` Vector Retrieval & Probabilistic OLAP Sketches (`HLL` / `T-Digest`)
+
+- [x] **1. Electric Through-the-DB Write-Path Ingest Server & Idempotent Custom Mutators (`createElectricIngestServer`, `FB_MUTATION_LEDGER$`).**
+      Add a WinterCG/HTTP `POST /v1/ingest` write-path coordinator (`createElectricIngestServer`, `defineMutator`, `createIngestWriteSender`)
+      accepting batched `LocalWrite` operations (`insert`/`update`/`delete`) and typed RPC custom mutators, enforcing idempotency keys in
+      `FB_MUTATION_LEDGER$`, optimistic `before`-image conflict checks (`409 Conflict` with `serverRow`), per-table/mutator auth & validation
+      hooks, atomic transaction execution, and authoritative `txid` watermarks for `/v1/shape` confirmation.
+- [x] **2. Neon / Dolt-Style Copy-on-Write Database Branching & Three-Way Merge (`createBranchManager`, `FB_BRANCHES$` & CLI `branch`).**
+      Add instant copy-on-write (`CoW`) database branching backed by shared page extents and per-branch delta overlays (`CowPageStore`)
+      persisted in `FB_BRANCHES$`, plus table/row `diffBranch(source, target)`, conflict detection, `mergeBranch(source, target, { strategy })`,
+      and `firebird-wasm branch` CLI subcommands.
+- [x] **3. PostgreSQL `pgwire` v3 `SCRAM-SHA-256` SASL Auth, TLS `SSLRequest` Upgrade & `PgBouncer` Transaction Multiplexing (`firebird-wasm/pgwire`).**
+      Extend `createPgWireSession` / `createPgWireServer` with RFC 5802 `AuthenticationSASL` (`10`/`11`/`12`) `SCRAM-SHA-256` challenge-response
+      authentication, `node:tls` `SSLRequest` (`'S'`) socket upgrade, `CancelRequest` (`80877102`) backend key cancellation, and `PgBouncer`-style
+      `transaction` / `statement` connection pool multiplexing (`createPgWirePooler`).
+- [x] **4. `pgvector` `SPARSEVEC` (`SPLADE`), Multi-Vector `ColBERT` `MaxSim` Late Interaction & Product Quantization (`PQ`) (`firebird-wasm/vector`, `FB_VECTOR_PQ$`).**
+      Add `SPARSEVEC` (`'{idx:val,...}/dim'` codec + inverted WAND dot-product search), multi-vector `ColBERT` `MaxSim` late-interaction
+      scoring with binary signature prefiltering, and subspace Product Quantization (`trainPqCodebook`, `encodePqVector`, `adcDistance`,
+      `createPqVectorIndex` in `FB_VECTOR_PQ$`).
+- [x] **5. Probabilistic OLAP Sketches (`HyperLogLog`, `Count-Min Sketch`, `T-Digest` in `FB_SKETCHES$`) + `Sequelize` Dialect (`firebird-wasm/sequelize`), `<firebird-repl>` Branch/Sketch Inspector & Scenario 29.**
+      Ship mergeable `HyperLogLog`, `Count-Min Sketch`, and `T-Digest` streaming sketches with SQL UDRs and `FB_SKETCHES$` persistence, add
+      `createFirebirdSequelizeDialect` (`firebird-wasm/sequelize`), surface `<firebird-repl>` `repl.branches()` & `repl.sketches()` inspectors,
+      add Simulator **Scenario 29** (`ingest-cowbranch-scram-sparsevec-hll`), and keep every non-test `.ts` file strictly `< 1,000` lines.
+
+---
+
 ## 5. Test coverage added alongside this review
 
 `src/browser/` was excluded from Jest and had no browser tests.  It now has 73

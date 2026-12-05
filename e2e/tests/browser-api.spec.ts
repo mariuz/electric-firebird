@@ -4207,4 +4207,51 @@ test.describe('FirebirdBrowser', () => {
     expect(result.hasPool).toBe(true);
     expect(result.hasTypeOrm).toBe(true);
   });
+
+  test('M35: Electric ingest mutators, CoW page store, SCRAM-SHA-256, SPARSEVEC/ColBERT/PQ & HLL/TDigest/Sequelize in browser bundle', async ({
+    page,
+  }) => {
+    const result = await page.evaluate(async () => {
+      const w = window as any;
+      const cow = w.FB.createCowPageStore({ pageSize: 1024, baseBytes: new Uint8Array(2048).fill(5) });
+      cow.forkBranch('main', 'dev');
+      const sharedBefore = cow.stats('dev').sharedPages;
+
+      const verifier = await w.FB.createScramVerifier('browser-secret');
+      const parsedVerifier = w.FB.parseScramVerifier(verifier);
+
+      const sv = w.FB.parseSparseVec('{1:1.5,8:2.0}/32');
+      const dot = w.FB.sparseDotProduct(sv, w.FB.parseSparseVec('{8:3.0}/32'));
+      const maxSim = w.FB.colbertMaxSim([[1, 0]], [[1, 0], [0, 1]]);
+
+      const hll = w.FB.createHyperLogLog({ precision: 10 });
+      for (let i = 0; i < 200; i++) hll.add(`k_${i}`);
+      const td = w.FB.createTDigest();
+      for (let i = 1; i <= 100; i++) td.add(i);
+
+      return {
+        sharedBefore,
+        scramIter: parsedVerifier?.iterations ?? 0,
+        dot,
+        maxSim,
+        hllEst: hll.cardinality(),
+        tdMedian: td.quantile(0.5),
+        hasIngest: typeof w.FB.createElectricIngestServer === 'function',
+        hasBranchMgr: typeof w.FB.createBranchManager === 'function',
+        hasSequelize: typeof w.FB.createFirebirdSequelizeDialect === 'function',
+      };
+    });
+
+    expect(result.sharedBefore).toBe(2);
+    expect(result.scramIter).toBe(4096);
+    expect(result.dot).toBeCloseTo(6.0, 4);
+    expect(result.maxSim).toBeCloseTo(1.0, 4);
+    expect(result.hllEst).toBeGreaterThan(175);
+    expect(result.hllEst).toBeLessThan(225);
+    expect(result.tdMedian).toBeGreaterThan(45);
+    expect(result.tdMedian).toBeLessThan(56);
+    expect(result.hasIngest).toBe(true);
+    expect(result.hasBranchMgr).toBe(true);
+    expect(result.hasSequelize).toBe(true);
+  });
 });

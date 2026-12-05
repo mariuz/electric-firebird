@@ -58,6 +58,7 @@ export {
 } from './hnsw';
 export * from './quantization';
 export * from './udr-functions';
+export * from './sparse-colbert-pq';
 export * from '../knowledge-graph';
 export {
   DEFAULT_SEMANTIC_CACHE_TABLE,

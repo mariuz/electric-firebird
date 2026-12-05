@@ -37,7 +37,9 @@ import type {
   JsonGinIndexInfo,
   LtreeIndexInfo,
   PersistedCrdtDocSummary,
+  PersistedDatabaseBranch,
   PersistedIcebergTableSummary,
+  PersistedSketchSummary,
   PropertyGraphSummary,
   ReplArrowInspectorInfo,
   ReplDatabase,
@@ -101,6 +103,7 @@ import {
   executeReplVerifyAuditChain,
   executeReplWorkloadAdvisor,
   exportReplPrometheusMetrics,
+  fetchReplBranches,
   fetchReplCrdtDocs,
   fetchReplEventProjections,
   fetchReplGraphs,
@@ -110,6 +113,7 @@ import {
   fetchReplJsonGinIndexes,
   fetchReplLtreeIndexes,
   fetchReplRlsPolicies,
+  fetchReplSketches,
   fetchReplSpatialIndexes,
   fetchReplTemporalTables,
   fetchReplTimeSeriesPolicies,
@@ -163,6 +167,8 @@ export function defineFirebirdRepl(
     private lastCrdtDocs: PersistedCrdtDocSummary[] = [];
     private lastIcebergTables: PersistedIcebergTableSummary[] = [];
     private lastLtreeIndexes: LtreeIndexInfo[] = [];
+    private lastBranches: PersistedDatabaseBranch[] = [];
+    private lastSketches: PersistedSketchSummary[] = [];
     private lastSchemaDiff: SchemaSyncResult | null = null;
     private schemaDiffDraft = '';
     private lastMigrations: AppliedMigration[] = [];
@@ -354,7 +360,7 @@ export function defineFirebirdRepl(
     }
 
     private async loadSchemaTabData(options?: IntrospectOptions): Promise<SchemaIntrospection> {
-      const [schema, mvs, searchIdxs, spatialIdxs, tsPolicies, tmpTables, evProjs, ginIdxs, trgmIdxs, ivmViews, ageGraphs, rlsPols, crdtDocs, icTables, ltIdxs] =
+      const [schema, mvs, searchIdxs, spatialIdxs, tsPolicies, tmpTables, evProjs, ginIdxs, trgmIdxs, ivmViews, ageGraphs, rlsPols, crdtDocs, icTables, ltIdxs, cowBranches, olapSketches] =
         await Promise.all([
           fetchReplSchema(this.db!, options),
           fetchReplMaterializedViews(this.db!),
@@ -371,6 +377,8 @@ export function defineFirebirdRepl(
           fetchReplCrdtDocs(this.db!),
           fetchReplIcebergTables(this.db!),
           fetchReplLtreeIndexes(this.db!),
+          fetchReplBranches(this.db!),
+          fetchReplSketches(this.db!),
         ]);
       this.lastSchema = schema;
       this.lastMatViews = mvs;
@@ -387,6 +395,8 @@ export function defineFirebirdRepl(
       this.lastCrdtDocs = crdtDocs;
       this.lastIcebergTables = icTables;
       this.lastLtreeIndexes = ltIdxs;
+      this.lastBranches = cowBranches;
+      this.lastSketches = olapSketches;
       return schema;
     }
 
@@ -447,6 +457,8 @@ export function defineFirebirdRepl(
         lastCrdtDocs: this.lastCrdtDocs,
         lastIcebergTables: this.lastIcebergTables,
         lastLtreeIndexes: this.lastLtreeIndexes,
+        lastBranches: this.lastBranches,
+        lastSketches: this.lastSketches,
         lastSchemaDiff: this.lastSchemaDiff,
         schemaDiffDraft: this.schemaDiffDraft,
         lastMigrations: this.lastMigrations,
@@ -818,6 +830,20 @@ export function defineFirebirdRepl(
       this.lastLtreeIndexes = await fetchReplLtreeIndexes(this.db);
       if (this.isInspectorOpen && this.activeTab === 'schema') this.renderInspector();
       return this.lastLtreeIndexes;
+    }
+
+    async branches(): Promise<PersistedDatabaseBranch[]> {
+      if (!this.db) return [];
+      this.lastBranches = await fetchReplBranches(this.db);
+      if (this.isInspectorOpen && this.activeTab === 'schema') this.renderInspector();
+      return this.lastBranches;
+    }
+
+    async sketches(): Promise<PersistedSketchSummary[]> {
+      if (!this.db) return [];
+      this.lastSketches = await fetchReplSketches(this.db);
+      if (this.isInspectorOpen && this.activeTab === 'schema') this.renderInspector();
+      return this.lastSketches;
     }
 
     async previewSchemaDiff(desiredSource: DeclarativeSchemaInput): Promise<SchemaSyncResult | null> {

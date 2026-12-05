@@ -434,3 +434,99 @@ export function translatePgCatalogQuery(
 
   return null;
 }
+
+/** Rewrite common `pg_catalog` / `information_schema` / Postgres session commands for Firebird (`M32 Item 3`). */
+export function translatePgCompatSql(
+  rawSql: string,
+  serverVersion: string,
+):
+  | { kind: 'noop'; tag: string }
+  | { kind: 'tx'; action: 'BEGIN' | 'COMMIT' | 'ROLLBACK' }
+  | { kind: 'synthetic'; fields: FieldInfo[]; rows: unknown[][] }
+  | { kind: 'firebird'; sql: string; isSelect: boolean } {
+  const trimmed = rawSql.trim().replace(/;+\s*$/, '').trim();
+  if (!trimmed) return { kind: 'noop', tag: '' };
+
+  if (/^BEGIN(\s+TRANSACTION|\s+WORK)?$/i.test(trimmed) || /^START\s+TRANSACTION/i.test(trimmed)) {
+    return { kind: 'tx', action: 'BEGIN' };
+  }
+  if (/^COMMIT(\s+TRANSACTION|\s+WORK)?$/i.test(trimmed) || /^END(\s+TRANSACTION)?$/i.test(trimmed)) {
+    return { kind: 'tx', action: 'COMMIT' };
+  }
+  if (/^ROLLBACK(\s+TRANSACTION|\s+WORK)?$/i.test(trimmed)) {
+    return { kind: 'tx', action: 'ROLLBACK' };
+  }
+  if (/^SET\s+/i.test(trimmed)) return { kind: 'noop', tag: 'SET' };
+  if (/^(DISCARD\s+ALL|DEALLOCATE\s+ALL|UNLISTEN\s+\*|RESET\s+ALL)/i.test(trimmed)) {
+    return { kind: 'noop', tag: trimmed.split(/\s+/)[0]!.toUpperCase() };
+  }
+  if (/^SHOW\s+TRANSACTION\s+ISOLATION\s+LEVEL$/i.test(trimmed)) {
+    return {
+      kind: 'synthetic',
+      fields: [{ name: 'transaction_isolation', typeName: 'VARYING' }],
+      rows: [['read committed']],
+    };
+  }
+  if (/^SHOW\s+/i.test(trimmed)) {
+    return {
+      kind: 'synthetic',
+      fields: [{ name: 'setting', typeName: 'VARYING' }],
+      rows: [['UTF8']],
+    };
+  }
+  if (/^SELECT\s+version\s*\(\s*\)/i.test(trimmed)) {
+    return {
+      kind: 'synthetic',
+      fields: [{ name: 'version', typeName: 'VARYING' }],
+      rows: [[`PostgreSQL ${serverVersion} on wasm32-electric-firebird`]],
+    };
+  }
+  if (/^SELECT\s+current_schema\s*\(\s*\)/i.test(trimmed)) {
+    return {
+      kind: 'synthetic',
+      fields: [{ name: 'current_schema', typeName: 'VARYING' }],
+      rows: [['public']],
+    };
+  }
+  if (/^SELECT\s+current_database\s*\(\s*\)/i.test(trimmed)) {
+    return {
+      kind: 'synthetic',
+      fields: [{ name: 'current_database', typeName: 'VARYING' }],
+      rows: [['firebird']],
+    };
+  }
+  if (/information_schema\.tables/i.test(trimmed)) {
+    return {
+      kind: 'firebird',
+      isSelect: true,
+      sql: `SELECT 'public' AS "table_schema", LOWER(TRIM(RDB$RELATION_NAME)) AS "table_name", 'BASE TABLE' AS "table_type"
+              FROM RDB$RELATIONS
+             WHERE COALESCE(RDB$SYSTEM_FLAG, 0) = 0 AND RDB$VIEW_BLR IS NULL
+             ORDER BY RDB$RELATION_NAME`,
+    };
+  }
+  if (/information_schema\.columns/i.test(trimmed)) {
+    return {
+      kind: 'firebird',
+      isSelect: true,
+      sql: `SELECT 'public' AS "table_schema",
+                   LOWER(TRIM(rf.RDB$RELATION_NAME)) AS "table_name",
+                   LOWER(TRIM(rf.RDB$FIELD_NAME)) AS "column_name",
+                   rf.RDB$FIELD_POSITION + 1 AS "ordinal_position"
+              FROM RDB$RELATION_FIELDS rf
+              JOIN RDB$RELATIONS r ON r.RDB$RELATION_NAME = rf.RDB$RELATION_NAME
+             WHERE COALESCE(r.RDB$SYSTEM_FLAG, 0) = 0
+             ORDER BY rf.RDB$RELATION_NAME, rf.RDB$FIELD_POSITION`,
+    };
+  }
+
+  const pgCatalog = translatePgCatalogQuery(trimmed);
+  if (pgCatalog) return pgCatalog;
+
+  let fbSql = trimmed.replace(/::[a-zA-Z_][a-zA-Z0-9_]*(?:\[\])?/g, '');
+  if (/^SELECT\b/i.test(fbSql) && !/\bFROM\b/i.test(fbSql)) {
+    fbSql = `${fbSql} FROM RDB$DATABASE`;
+  }
+  const isSelect = /^\s*(SELECT|WITH)\b/i.test(fbSql) || /\bRETURNING\b/i.test(fbSql);
+  return { kind: 'firebird', sql: fbSql, isSelect };
+}

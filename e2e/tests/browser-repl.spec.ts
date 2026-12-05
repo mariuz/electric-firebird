@@ -975,6 +975,57 @@ test.describe('<firebird-repl>', () => {
     expect(outcome.inspectorText).toContain('Hierarchical ltree Indexes (FB_LTREE_INDEX$)');
   });
 
+  test('M35: <firebird-repl> branches() and sketches() inspect FB_BRANCHES$ and FB_SKETCHES$', async ({
+    page,
+  }) => {
+    await page.goto('/no-isolation/browser-harness-frameworks-st');
+    await page.waitForFunction(() => Boolean((window as any).FB && (window as any).Frameworks));
+    const outcome = await page.evaluate(async () => {
+      const w = window as any;
+      w.Frameworks.FBRepl.defineFirebirdRepl('firebird-repl-m35');
+      const db = new w.FB.FirebirdBrowser('memory://repl-m35');
+      await db.exec('CREATE TABLE T_ITEMS (ID INT NOT NULL PRIMARY KEY, NAME VARCHAR(40))');
+      await db.exec("INSERT INTO T_ITEMS VALUES (1, 'alpha')");
+
+      const repl = document.createElement('firebird-repl-m35') as any;
+      repl.db = db;
+      document.getElementById('app')!.replaceChildren(repl);
+
+      const emptyBr = await repl.branches();
+      const emptySk = await repl.sketches();
+
+      const mgr = await w.FB.createBranchManager(db);
+      await mgr.createBranch('feat/repl-test');
+
+      const skStore = await w.FB.createSketchStore(db);
+      const hll = w.FB.createHyperLogLog({ precision: 10 });
+      hll.add('u1');
+      hll.add('u2');
+      await skStore.upsertHll('uv_hll', hll, 2);
+
+      await repl.toggleInspector('schema');
+      const activeBr = await repl.branches();
+      const activeSk = await repl.sketches();
+      const inspectorText = repl.shadowRoot?.querySelector('.inspector-body')?.textContent ?? '';
+
+      await db.close();
+      return {
+        emptyBrLen: emptyBr.length,
+        emptySkLen: emptySk.length,
+        branchNames: activeBr.map((b: any) => b.name),
+        sketchName: activeSk[0]?.name ?? '',
+        inspectorText,
+      };
+    });
+
+    expect(outcome.emptyBrLen).toBe(0);
+    expect(outcome.emptySkLen).toBe(0);
+    expect(outcome.branchNames).toEqual(['main', 'feat/repl-test']);
+    expect(outcome.sketchName).toBe('uv_hll');
+    expect(outcome.inspectorText).toContain('Copy-on-Write Database Branches (FB_BRANCHES$)');
+    expect(outcome.inspectorText).toContain('Probabilistic OLAP Sketches (FB_SKETCHES$)');
+  });
+
   test('takes a db property set before it was defined, and reports runs', async ({ page }) => {
     await page.goto('/no-isolation/browser-harness-frameworks-st');
     await page.waitForFunction(() => Boolean((window as any).FB && (window as any).Frameworks));

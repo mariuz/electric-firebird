@@ -45,6 +45,8 @@ import type { RlsPolicyInfo } from '../rls-policy';
 import type { PersistedCrdtDocSummary } from '../crdt-doc';
 import type { PersistedIcebergTableSummary } from '../iceberg';
 import type { LtreeIndexInfo } from '../ltree-range';
+import type { PersistedDatabaseBranch } from '../cow-branch';
+import type { PersistedSketchSummary } from '../olap-sketches';
 
 export type {
   WorkloadAdvisorReport,
@@ -60,6 +62,8 @@ export type {
   PersistedCrdtDocSummary,
   PersistedIcebergTableSummary,
   LtreeIndexInfo,
+  PersistedDatabaseBranch,
+  PersistedSketchSummary,
 };
 
 /** Persisted 2D Spatial R-Tree index summary (`FB_SPATIAL_INDEX$`) displayed in `<firebird-repl>` (`M29 Item 5`). */
@@ -270,6 +274,8 @@ export interface FirebirdReplElement extends HTMLElement {
   crdtDocs(): Promise<PersistedCrdtDocSummary[]>;
   icebergTables(): Promise<PersistedIcebergTableSummary[]>;
   ltreeIndexes(): Promise<LtreeIndexInfo[]>;
+  branches(): Promise<PersistedDatabaseBranch[]>;
+  sketches(): Promise<PersistedSketchSummary[]>;
   previewSchemaDiff(desiredSource: DeclarativeSchemaInput): Promise<SchemaSyncResult | null>;
   applySchemaPush(
     desiredSource: DeclarativeSchemaInput,

@@ -14,7 +14,7 @@ import {
   executePgCopyOut,
   parsePgCopyStatement,
   resolveCopyTableColumns,
-  translatePgCatalogQuery,
+  translatePgCompatSql,
   type ParsedCopyCommand,
 } from './copy-catalog';
 import {
@@ -28,6 +28,12 @@ import {
   parseStandbyStatusUpdate,
   type PgWirePubSubHub,
 } from './pubsub-replication';
+import {
+  createScramSha256ServerExchange,
+  encodePgAuthSasl,
+  type PgCancelRegistry,
+  type ScramServerExchange,
+} from './scram-pool';
 
 export const PG_PROTOCOL_V3 = 196608; // (3 << 16) | 0
 export const PG_SSL_REQUEST_CODE = 80877103;
@@ -63,10 +69,14 @@ export interface PgWireDatabase {
 }
 
 export interface PgWireAuthOptions {
-  /** Authentication mode (`'trust'` accepts any user; `'cleartext'` verifies password). @default 'trust' */
-  readonly mode?: 'trust' | 'cleartext';
+  /** Authentication mode (`'trust'`, `'cleartext'`, or `'scram-sha-256'`). @default 'trust' */
+  readonly mode?: 'trust' | 'cleartext' | 'scram-sha-256';
   readonly username?: string;
   readonly password?: string;
+  /** Pre-computed `SCRAM-SHA-256$<iter>:<salt>$<StoredKey>:<ServerKey>` verifier or secret resolver. */
+  readonly scramVerifier?: string;
+  readonly scramIterations?: number;
+  readonly resolveSecret?: (username: string) => string | null | Promise<string | null>;
   readonly validateCredentials?: (username: string, password: string) => boolean | Promise<boolean>;
 }
 
@@ -76,6 +86,7 @@ export interface PgWireSessionOptions {
   readonly backendPid?: number;
   readonly secretKey?: number;
   readonly pubSubHub?: PgWirePubSubHub;
+  readonly cancelRegistry?: PgCancelRegistry;
   /** Asynchronous push callback invoked when `NOTIFY` delivers a `NotificationResponse` (`'A'`). */
   readonly onAsyncFrame?: (frame: Uint8Array) => void;
 }
@@ -85,6 +96,9 @@ export interface PgWireSession {
   readonly username: string | null;
   readonly databaseName: string | null;
   readonly txStatus: 'I' | 'T' | 'E';
+  readonly backendPid: number;
+  readonly secretKey: number;
+  readonly cancelled: boolean;
   /** Feed incoming client bytes and receive concatenated PostgreSQL v3 backend response frames. */
   feed(chunk: Uint8Array): Promise<{ response: Uint8Array; closed: boolean }>;
   dispose(): void;
@@ -286,103 +300,6 @@ export function encodePgParameterDescription(paramCount: number): Uint8Array {
   return buildPgBackendFrame('t', buf);
 }
 
-/** Rewrite common `pg_catalog` / `information_schema` / Postgres session commands for Firebird (`M32 Item 3`). */
-export function translatePgCompatSql(
-  rawSql: string,
-  serverVersion: string,
-):
-  | { kind: 'noop'; tag: string }
-  | { kind: 'tx'; action: 'BEGIN' | 'COMMIT' | 'ROLLBACK' }
-  | { kind: 'synthetic'; fields: FieldInfo[]; rows: unknown[][] }
-  | { kind: 'firebird'; sql: string; isSelect: boolean } {
-  const trimmed = rawSql.trim().replace(/;+\s*$/, '').trim();
-  if (!trimmed) return { kind: 'noop', tag: '' };
-
-  if (/^BEGIN(\s+TRANSACTION|\s+WORK)?$/i.test(trimmed) || /^START\s+TRANSACTION/i.test(trimmed)) {
-    return { kind: 'tx', action: 'BEGIN' };
-  }
-  if (/^COMMIT(\s+TRANSACTION|\s+WORK)?$/i.test(trimmed) || /^END(\s+TRANSACTION)?$/i.test(trimmed)) {
-    return { kind: 'tx', action: 'COMMIT' };
-  }
-  if (/^ROLLBACK(\s+TRANSACTION|\s+WORK)?$/i.test(trimmed)) {
-    return { kind: 'tx', action: 'ROLLBACK' };
-  }
-  if (/^SET\s+/i.test(trimmed)) return { kind: 'noop', tag: 'SET' };
-  if (/^(DISCARD\s+ALL|DEALLOCATE\s+ALL|UNLISTEN\s+\*)/i.test(trimmed)) {
-    return { kind: 'noop', tag: trimmed.split(/\s+/)[0]!.toUpperCase() };
-  }
-  if (/^SHOW\s+TRANSACTION\s+ISOLATION\s+LEVEL$/i.test(trimmed)) {
-    return {
-      kind: 'synthetic',
-      fields: [{ name: 'transaction_isolation', typeName: 'VARYING' }],
-      rows: [['read committed']],
-    };
-  }
-  if (/^SHOW\s+/i.test(trimmed)) {
-    return {
-      kind: 'synthetic',
-      fields: [{ name: 'setting', typeName: 'VARYING' }],
-      rows: [['UTF8']],
-    };
-  }
-  if (/^SELECT\s+version\s*\(\s*\)/i.test(trimmed)) {
-    return {
-      kind: 'synthetic',
-      fields: [{ name: 'version', typeName: 'VARYING' }],
-      rows: [[`PostgreSQL ${serverVersion} on wasm32-electric-firebird`]],
-    };
-  }
-  if (/^SELECT\s+current_schema\s*\(\s*\)/i.test(trimmed)) {
-    return {
-      kind: 'synthetic',
-      fields: [{ name: 'current_schema', typeName: 'VARYING' }],
-      rows: [['public']],
-    };
-  }
-  if (/^SELECT\s+current_database\s*\(\s*\)/i.test(trimmed)) {
-    return {
-      kind: 'synthetic',
-      fields: [{ name: 'current_database', typeName: 'VARYING' }],
-      rows: [['firebird']],
-    };
-  }
-  if (/information_schema\.tables/i.test(trimmed)) {
-    return {
-      kind: 'firebird',
-      isSelect: true,
-      sql: `SELECT 'public' AS "table_schema", LOWER(TRIM(RDB$RELATION_NAME)) AS "table_name", 'BASE TABLE' AS "table_type"
-              FROM RDB$RELATIONS
-             WHERE COALESCE(RDB$SYSTEM_FLAG, 0) = 0 AND RDB$VIEW_BLR IS NULL
-             ORDER BY RDB$RELATION_NAME`,
-    };
-  }
-  if (/information_schema\.columns/i.test(trimmed)) {
-    return {
-      kind: 'firebird',
-      isSelect: true,
-      sql: `SELECT 'public' AS "table_schema",
-                   LOWER(TRIM(rf.RDB$RELATION_NAME)) AS "table_name",
-                   LOWER(TRIM(rf.RDB$FIELD_NAME)) AS "column_name",
-                   rf.RDB$FIELD_POSITION + 1 AS "ordinal_position"
-              FROM RDB$RELATION_FIELDS rf
-              JOIN RDB$RELATIONS r ON r.RDB$RELATION_NAME = rf.RDB$RELATION_NAME
-             WHERE COALESCE(r.RDB$SYSTEM_FLAG, 0) = 0
-             ORDER BY rf.RDB$RELATION_NAME, rf.RDB$FIELD_POSITION`,
-    };
-  }
-
-  const pgCatalog = translatePgCatalogQuery(trimmed);
-  if (pgCatalog) return pgCatalog;
-
-  // Standalone `SELECT <expr>` without `FROM` (e.g. `SELECT 1 + 1 AS sum` or `SELECT $1::text`)
-  let fbSql = trimmed.replace(/::[a-zA-Z_][a-zA-Z0-9_]*(?:\[\])?/g, '');
-  if (/^SELECT\b/i.test(fbSql) && !/\bFROM\b/i.test(fbSql)) {
-    fbSql = `${fbSql} FROM RDB$DATABASE`;
-  }
-  const isSelect = /^\s*(SELECT|WITH)\b/i.test(fbSql) || /\bRETURNING\b/i.test(fbSql);
-  return { kind: 'firebird', sql: fbSql, isSelect };
-}
-
 interface PreparedStmtEntry {
   readonly name: string;
   readonly rawSql: string;
@@ -418,7 +335,22 @@ export function createPgWireSession(
   const secretKey = options.secretKey ?? 0x51a7e32;
   const authMode = options.auth?.mode ?? 'trust';
 
-  let phase: 'startup' | 'await_password' | 'ready' | 'copy_in' | 'copy_both' | 'closed' = 'startup';
+  let phase:
+    | 'startup'
+    | 'await_password'
+    | 'sasl_init'
+    | 'sasl_continue'
+    | 'ready'
+    | 'copy_in'
+    | 'copy_both'
+    | 'closed' = 'startup';
+  let scramExchange: ScramServerExchange | null = null;
+  let cancelled = false;
+  const unregCancel = options.cancelRegistry
+    ? options.cancelRegistry.register(pid, secretKey, () => {
+        cancelled = true;
+      })
+    : null;
   let activeCopyIn: { cmd: ParsedCopyCommand; colsUpper: string[]; chunks: Uint8Array[] } | null = null;
   let replHeadLsn = 0;
   const hub = options.pubSubHub ?? createPgWirePubSubHub();
@@ -455,6 +387,10 @@ export function createPgWireSession(
     maxRows = 0,
     includeRowDescription = true,
   ): Promise<Uint8Array[]> => {
+    if (cancelled) {
+      cancelled = false;
+      throw new Error('canceling statement due to user request');
+    }
     const frames: Uint8Array[] = [];
     const compat = translatePgCompatSql(rawSql, serverVersion);
 
@@ -539,6 +475,15 @@ export function createPgWireSession(
     get txStatus() {
       return txStatus;
     },
+    get backendPid() {
+      return pid;
+    },
+    get secretKey() {
+      return secretKey;
+    },
+    get cancelled() {
+      return cancelled;
+    },
 
     async feed(chunk: Uint8Array): Promise<{ response: Uint8Array; closed: boolean }> {
       if (phase === 'closed') return { response: new Uint8Array(0), closed: true };
@@ -561,6 +506,10 @@ export function createPgWireSession(
             continue;
           }
           if (code === PG_CANCEL_REQUEST_CODE) {
+            if (pkt.byteLength >= 16) {
+              const pdv = new DataView(pkt.buffer, pkt.byteOffset, pkt.byteLength);
+              options.cancelRegistry?.cancel(pdv.getInt32(8, false), pdv.getInt32(12, false));
+            }
             phase = 'closed';
             return { response: concatUint8(outFrames), closed: true };
           }
@@ -585,6 +534,17 @@ export function createPgWireSession(
           if (authMode === 'cleartext') {
             phase = 'await_password';
             outFrames.push(encodePgAuthCleartext());
+          } else if (authMode === 'scram-sha-256') {
+            scramExchange = createScramSha256ServerExchange({
+              iterations: options.auth?.scramIterations,
+              resolveSecret: async (u) => {
+                if (options.auth?.resolveSecret) return options.auth.resolveSecret(u);
+                if (options.auth?.username !== undefined && options.auth.username !== u) return null;
+                return options.auth?.scramVerifier ?? options.auth?.password ?? null;
+              },
+            });
+            phase = 'sasl_init';
+            outFrames.push(encodePgAuthSasl(['SCRAM-SHA-256']));
           } else {
             outFrames.push(...completeStartupHandshake());
           }
@@ -599,6 +559,34 @@ export function createPgWireSession(
         if (len < 4 || buffer.byteLength < 1 + len) break;
         const body = buffer.subarray(5, 1 + len);
         buffer = buffer.subarray(1 + len);
+
+        if (phase === 'sasl_init' || phase === 'sasl_continue') {
+          if (msgType !== 'p' || !scramExchange) {
+            outFrames.push(encodePgErrorResponse('Expected SASL response message', '28P01', 'FATAL'));
+            phase = 'closed';
+            return { response: concatUint8(outFrames), closed: true };
+          }
+          try {
+            if (phase === 'sasl_init') {
+              const step1 = await scramExchange.handleInitialResponse(username ?? 'postgres', body);
+              phase = 'sasl_continue';
+              outFrames.push(step1.continueFrame);
+            } else {
+              const step2 = await scramExchange.handleClientFinal(body);
+              if (!step2.ok || !step2.serverFinalFrame) {
+                outFrames.push(encodePgErrorResponse(step2.error ?? 'SCRAM auth failed', '28P01', 'FATAL'));
+                phase = 'closed';
+                return { response: concatUint8(outFrames), closed: true };
+              }
+              outFrames.push(step2.serverFinalFrame, ...completeStartupHandshake());
+            }
+          } catch (err) {
+            outFrames.push(encodePgErrorResponse(err instanceof Error ? err.message : String(err), '28P01', 'FATAL'));
+            phase = 'closed';
+            return { response: concatUint8(outFrames), closed: true };
+          }
+          continue;
+        }
 
         if (phase === 'await_password') {
           if (msgType !== 'p') {
@@ -940,6 +928,7 @@ export function createPgWireSession(
       return { response: concatUint8(outFrames), closed: false };
     },
     dispose(): void {
+      unregCancel?.();
       for (const u of channelUnsubs.values()) u();
       channelUnsubs.clear();
       phase = 'closed';
