@@ -44,6 +44,7 @@ import type {
   PersistedMaskingPolicyInfo,
   PersistedPartitionInfo,
   PersistedSketchSummary,
+  PersistedWorkflowInfo,
   PropertyGraphSummary,
   ReplArrowInspectorInfo,
   ReplDatabase,
@@ -57,6 +58,7 @@ import type {
   TimeSeriesPolicyInfo,
   TrigramIndexInfo,
   WorkloadAdvisorReport,
+  ZanzibarTuple,
 } from './repl-types';
 
 export * from './repl-types';
@@ -130,6 +132,8 @@ import {
 import {
   fetchReplForeignTables,
   fetchReplMaskingPolicies,
+  fetchReplWorkflows,
+  fetchReplZanzibarTuples,
 } from './repl-m37-sections';
 
 const NO_DB_MSG = 'No database: set the element’s db property first';
@@ -183,6 +187,8 @@ export function defineFirebirdRepl(
     private lastPartitions: PersistedPartitionInfo[] = [];
     private lastForeignTables: PersistedForeignTableInfo[] = [];
     private lastMaskingPolicies: PersistedMaskingPolicyInfo[] = [];
+    private lastWorkflows: PersistedWorkflowInfo[] = [];
+    private lastZanzibarTuples: ZanzibarTuple[] = [];
     private lastSchemaDiff: SchemaSyncResult | null = null;
     private schemaDiffDraft = '';
     private lastMigrations: AppliedMigration[] = [];
@@ -374,7 +380,7 @@ export function defineFirebirdRepl(
     }
 
     private async loadSchemaTabData(options?: IntrospectOptions): Promise<SchemaIntrospection> {
-      const [schema, mvs, searchIdxs, spatialIdxs, tsPolicies, tmpTables, evProjs, ginIdxs, trgmIdxs, ivmViews, ageGraphs, rlsPols, crdtDocs, icTables, ltIdxs, cowBranches, olapSketches, dlTables, partInfos, fdwTables, maskPols] =
+      const [schema, mvs, searchIdxs, spatialIdxs, tsPolicies, tmpTables, evProjs, ginIdxs, trgmIdxs, ivmViews, ageGraphs, rlsPols, crdtDocs, icTables, ltIdxs, cowBranches, olapSketches, dlTables, partInfos, fdwTables, maskPols, dbosWfs, zanzTuples] =
         await Promise.all([
           fetchReplSchema(this.db!, options),
           fetchReplMaterializedViews(this.db!),
@@ -397,6 +403,8 @@ export function defineFirebirdRepl(
           fetchReplPartitions(this.db!),
           fetchReplForeignTables(this.db!),
           fetchReplMaskingPolicies(this.db!),
+          fetchReplWorkflows(this.db!),
+          fetchReplZanzibarTuples(this.db!),
         ]);
       this.lastSchema = schema;
       this.lastMatViews = mvs;
@@ -419,6 +427,8 @@ export function defineFirebirdRepl(
       this.lastPartitions = partInfos;
       this.lastForeignTables = fdwTables;
       this.lastMaskingPolicies = maskPols;
+      this.lastWorkflows = dbosWfs;
+      this.lastZanzibarTuples = zanzTuples;
       return schema;
     }
 
@@ -485,6 +495,8 @@ export function defineFirebirdRepl(
         lastPartitions: this.lastPartitions,
         lastForeignTables: this.lastForeignTables,
         lastMaskingPolicies: this.lastMaskingPolicies,
+        lastWorkflows: this.lastWorkflows,
+        lastZanzibarTuples: this.lastZanzibarTuples,
         lastSchemaDiff: this.lastSchemaDiff,
         schemaDiffDraft: this.schemaDiffDraft,
         lastMigrations: this.lastMigrations,
@@ -774,131 +786,38 @@ export function defineFirebirdRepl(
       return this.lastSearchIndexes;
     }
 
-    async spatialIndexes(): Promise<ReplSpatialIndexSummary[]> {
-      if (!this.db) return [];
-      this.lastSpatialIndexes = await fetchReplSpatialIndexes(this.db);
-      if (this.isInspectorOpen && this.activeTab === 'schema') this.renderInspector();
-      return this.lastSpatialIndexes;
+    private fetchSchemaSlice<T>(
+      assign: (v: T[]) => void,
+      fetcher: (db: ReplDatabase) => Promise<T[]>,
+    ): Promise<T[]> {
+      if (!this.db) return Promise.resolve([]);
+      return fetcher(this.db).then((res) => {
+        assign(res);
+        if (this.isInspectorOpen && this.activeTab === 'schema') this.renderInspector();
+        return res;
+      });
     }
 
-    async timeSeriesPolicies(): Promise<TimeSeriesPolicyInfo[]> {
-      if (!this.db) return [];
-      this.lastTimeSeriesPolicies = await fetchReplTimeSeriesPolicies(this.db);
-      if (this.isInspectorOpen && this.activeTab === 'schema') this.renderInspector();
-      return this.lastTimeSeriesPolicies;
-    }
-
-    async temporalTables(): Promise<TemporalTableInfo[]> {
-      if (!this.db) return [];
-      this.lastTemporalTables = await fetchReplTemporalTables(this.db);
-      if (this.isInspectorOpen && this.activeTab === 'schema') this.renderInspector();
-      return this.lastTemporalTables;
-    }
-
-    async eventProjections(): Promise<EventProjectionStatus[]> {
-      if (!this.db) return [];
-      this.lastEventProjections = await fetchReplEventProjections(this.db);
-      if (this.isInspectorOpen && this.activeTab === 'schema') this.renderInspector();
-      return this.lastEventProjections;
-    }
-
-    async jsonGinIndexes(): Promise<JsonGinIndexInfo[]> {
-      if (!this.db) return [];
-      this.lastJsonGinIndexes = await fetchReplJsonGinIndexes(this.db);
-      if (this.isInspectorOpen && this.activeTab === 'schema') this.renderInspector();
-      return this.lastJsonGinIndexes;
-    }
-
-    async trigramIndexes(): Promise<TrigramIndexInfo[]> {
-      if (!this.db) return [];
-      this.lastTrigramIndexes = await fetchReplTrigramIndexes(this.db);
-      if (this.isInspectorOpen && this.activeTab === 'schema') this.renderInspector();
-      return this.lastTrigramIndexes;
-    }
-
-    async incrementalViews(): Promise<IncrementalViewInfo[]> {
-      if (!this.db) return [];
-      this.lastIncrementalViews = await fetchReplIncrementalViews(this.db);
-      if (this.isInspectorOpen && this.activeTab === 'schema') this.renderInspector();
-      return this.lastIncrementalViews;
-    }
-
-    async graphs(): Promise<PropertyGraphSummary[]> {
-      if (!this.db) return [];
-      this.lastGraphs = await fetchReplGraphs(this.db);
-      if (this.isInspectorOpen && this.activeTab === 'schema') this.renderInspector();
-      return this.lastGraphs;
-    }
-
-    async rlsPolicies(): Promise<RlsPolicyInfo[]> {
-      if (!this.db) return [];
-      this.lastRlsPolicies = await fetchReplRlsPolicies(this.db);
-      if (this.isInspectorOpen && this.activeTab === 'schema') this.renderInspector();
-      return this.lastRlsPolicies;
-    }
-
-    async crdtDocs(): Promise<PersistedCrdtDocSummary[]> {
-      if (!this.db) return [];
-      this.lastCrdtDocs = await fetchReplCrdtDocs(this.db);
-      if (this.isInspectorOpen && this.activeTab === 'schema') this.renderInspector();
-      return this.lastCrdtDocs;
-    }
-
-    async icebergTables(): Promise<PersistedIcebergTableSummary[]> {
-      if (!this.db) return [];
-      this.lastIcebergTables = await fetchReplIcebergTables(this.db);
-      if (this.isInspectorOpen && this.activeTab === 'schema') this.renderInspector();
-      return this.lastIcebergTables;
-    }
-
-    async ltreeIndexes(): Promise<LtreeIndexInfo[]> {
-      if (!this.db) return [];
-      this.lastLtreeIndexes = await fetchReplLtreeIndexes(this.db);
-      if (this.isInspectorOpen && this.activeTab === 'schema') this.renderInspector();
-      return this.lastLtreeIndexes;
-    }
-
-    async branches(): Promise<PersistedDatabaseBranch[]> {
-      if (!this.db) return [];
-      this.lastBranches = await fetchReplBranches(this.db);
-      if (this.isInspectorOpen && this.activeTab === 'schema') this.renderInspector();
-      return this.lastBranches;
-    }
-
-    async sketches(): Promise<PersistedSketchSummary[]> {
-      if (!this.db) return [];
-      this.lastSketches = await fetchReplSketches(this.db);
-      if (this.isInspectorOpen && this.activeTab === 'schema') this.renderInspector();
-      return this.lastSketches;
-    }
-
-    async deltaTables(): Promise<PersistedDeltaTableSummary[]> {
-      if (!this.db) return [];
-      this.lastDeltaTables = await fetchReplDeltaTables(this.db);
-      if (this.isInspectorOpen && this.activeTab === 'schema') this.renderInspector();
-      return this.lastDeltaTables;
-    }
-
-    async partitions(): Promise<PersistedPartitionInfo[]> {
-      if (!this.db) return [];
-      this.lastPartitions = await fetchReplPartitions(this.db);
-      if (this.isInspectorOpen && this.activeTab === 'schema') this.renderInspector();
-      return this.lastPartitions;
-    }
-
-    async foreignTables(): Promise<PersistedForeignTableInfo[]> {
-      if (!this.db) return [];
-      this.lastForeignTables = await fetchReplForeignTables(this.db);
-      if (this.isInspectorOpen && this.activeTab === 'schema') this.renderInspector();
-      return this.lastForeignTables;
-    }
-
-    async maskingPolicies(): Promise<PersistedMaskingPolicyInfo[]> {
-      if (!this.db) return [];
-      this.lastMaskingPolicies = await fetchReplMaskingPolicies(this.db);
-      if (this.isInspectorOpen && this.activeTab === 'schema') this.renderInspector();
-      return this.lastMaskingPolicies;
-    }
+    spatialIndexes(): Promise<ReplSpatialIndexSummary[]> { return this.fetchSchemaSlice((v) => { this.lastSpatialIndexes = v; }, fetchReplSpatialIndexes); }
+    timeSeriesPolicies(): Promise<TimeSeriesPolicyInfo[]> { return this.fetchSchemaSlice((v) => { this.lastTimeSeriesPolicies = v; }, fetchReplTimeSeriesPolicies); }
+    temporalTables(): Promise<TemporalTableInfo[]> { return this.fetchSchemaSlice((v) => { this.lastTemporalTables = v; }, fetchReplTemporalTables); }
+    eventProjections(): Promise<EventProjectionStatus[]> { return this.fetchSchemaSlice((v) => { this.lastEventProjections = v; }, fetchReplEventProjections); }
+    jsonGinIndexes(): Promise<JsonGinIndexInfo[]> { return this.fetchSchemaSlice((v) => { this.lastJsonGinIndexes = v; }, fetchReplJsonGinIndexes); }
+    trigramIndexes(): Promise<TrigramIndexInfo[]> { return this.fetchSchemaSlice((v) => { this.lastTrigramIndexes = v; }, fetchReplTrigramIndexes); }
+    incrementalViews(): Promise<IncrementalViewInfo[]> { return this.fetchSchemaSlice((v) => { this.lastIncrementalViews = v; }, fetchReplIncrementalViews); }
+    graphs(): Promise<PropertyGraphSummary[]> { return this.fetchSchemaSlice((v) => { this.lastGraphs = v; }, fetchReplGraphs); }
+    rlsPolicies(): Promise<RlsPolicyInfo[]> { return this.fetchSchemaSlice((v) => { this.lastRlsPolicies = v; }, fetchReplRlsPolicies); }
+    crdtDocs(): Promise<PersistedCrdtDocSummary[]> { return this.fetchSchemaSlice((v) => { this.lastCrdtDocs = v; }, fetchReplCrdtDocs); }
+    icebergTables(): Promise<PersistedIcebergTableSummary[]> { return this.fetchSchemaSlice((v) => { this.lastIcebergTables = v; }, fetchReplIcebergTables); }
+    ltreeIndexes(): Promise<LtreeIndexInfo[]> { return this.fetchSchemaSlice((v) => { this.lastLtreeIndexes = v; }, fetchReplLtreeIndexes); }
+    branches(): Promise<PersistedDatabaseBranch[]> { return this.fetchSchemaSlice((v) => { this.lastBranches = v; }, fetchReplBranches); }
+    sketches(): Promise<PersistedSketchSummary[]> { return this.fetchSchemaSlice((v) => { this.lastSketches = v; }, fetchReplSketches); }
+    deltaTables(): Promise<PersistedDeltaTableSummary[]> { return this.fetchSchemaSlice((v) => { this.lastDeltaTables = v; }, fetchReplDeltaTables); }
+    partitions(): Promise<PersistedPartitionInfo[]> { return this.fetchSchemaSlice((v) => { this.lastPartitions = v; }, fetchReplPartitions); }
+    foreignTables(): Promise<PersistedForeignTableInfo[]> { return this.fetchSchemaSlice((v) => { this.lastForeignTables = v; }, fetchReplForeignTables); }
+    maskingPolicies(): Promise<PersistedMaskingPolicyInfo[]> { return this.fetchSchemaSlice((v) => { this.lastMaskingPolicies = v; }, fetchReplMaskingPolicies); }
+    workflows(): Promise<PersistedWorkflowInfo[]> { return this.fetchSchemaSlice((v) => { this.lastWorkflows = v; }, fetchReplWorkflows); }
+    zanzibarTuples(): Promise<ZanzibarTuple[]> { return this.fetchSchemaSlice((v) => { this.lastZanzibarTuples = v; }, fetchReplZanzibarTuples); }
 
     async previewSchemaDiff(desiredSource: DeclarativeSchemaInput): Promise<SchemaSyncResult | null> {
       if (!this.db) return null;

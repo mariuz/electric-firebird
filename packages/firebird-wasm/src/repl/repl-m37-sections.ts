@@ -8,6 +8,12 @@ import {
   type PersistedMaskingPolicyInfo,
 } from '../data-privacy';
 import {
+  fetchPersistedWorkflows,
+  fetchPersistedZanzibarTuples,
+  type PersistedWorkflowInfo,
+  type ZanzibarTuple,
+} from '../dbos-zanzibar';
+import {
   fetchPersistedForeignTables,
   type PersistedForeignTableInfo,
 } from '../foreign-data-wrapper';
@@ -90,5 +96,71 @@ export function appendM37ReplSections(
     }
     mpBox.append(mpList);
     panel.append(mpBox);
+  }
+}
+
+export async function fetchReplWorkflows(
+  db: ReplDatabase,
+): Promise<PersistedWorkflowInfo[]> {
+  try {
+    return await fetchPersistedWorkflows(toReplObjQuery(db));
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchReplZanzibarTuples(
+  db: ReplDatabase,
+): Promise<ZanzibarTuple[]> {
+  try {
+    return await fetchPersistedZanzibarTuples(toReplObjQuery(db));
+  } catch {
+    return [];
+  }
+}
+
+export function appendM38ReplSections(
+  panel: HTMLElement,
+  opts: {
+    readonly workflows?: readonly PersistedWorkflowInfo[];
+    readonly zanzibarTuples?: readonly ZanzibarTuple[];
+  },
+): void {
+  if (opts.workflows && opts.workflows.length > 0) {
+    const wfBox = el('div', 'schema-sub dbos-workflows-panel');
+    const title = el('div', 'schema-group-title');
+    title.textContent = 'Durable DBOS Workflows (FB_DBOS_WORKFLOWS$)';
+    wfBox.append(title);
+    const wfList = el('ul', 'schema-list dbos-workflow-list');
+    for (const wf of opts.workflows) {
+      const li = el('li', 'schema-meta-item dbos-workflow-item');
+      const nameSpan = el('span', 'col-name');
+      nameSpan.textContent = `${wf.workflowId} (${wf.workflowName})`;
+      const badge = el('span', 'schema-badge');
+      badge.textContent = `${wf.status} · steps:${wf.completedSteps}${wf.compensatedSteps > 0 ? ` · comp:${wf.compensatedSteps}` : ''}`;
+      li.append(nameSpan, badge);
+      wfList.append(li);
+    }
+    wfBox.append(wfList);
+    panel.append(wfBox);
+  }
+
+  if (opts.zanzibarTuples && opts.zanzibarTuples.length > 0) {
+    const znBox = el('div', 'schema-sub zanzibar-tuples-panel');
+    const title = el('div', 'schema-group-title');
+    title.textContent = 'Zanzibar ReBAC Tuples (FB_ZANZIBAR_TUPLES$)';
+    znBox.append(title);
+    const znList = el('ul', 'schema-list zanzibar-tuple-list');
+    for (const zt of opts.zanzibarTuples) {
+      const li = el('li', 'schema-meta-item zanzibar-tuple-item');
+      const nameSpan = el('span', 'col-name');
+      nameSpan.textContent = `${zt.object}#${zt.relation}`;
+      const badge = el('span', 'schema-badge');
+      badge.textContent = `@${zt.user}`;
+      li.append(nameSpan, badge);
+      znList.append(li);
+    }
+    znBox.append(znList);
+    panel.append(znBox);
   }
 }

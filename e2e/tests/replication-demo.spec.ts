@@ -621,4 +621,34 @@ test.describe('Replication Simulator v2 (replication.html)', () => {
     await expect(page.locator('#event-feed')).toContainText('FB_MASKING_POLICIES$');
     await expect(page.locator('#event-feed')).toContainText('FB_FDW_TABLES$');
   });
+
+  test('Scenario 32: Zero Query AST Sync & HLC CRDTs + Zone Maps / MATCH_RECOGNIZE, DBOS Workflows & Zanzibar, RaBitQ/GraphRAG & pg_graphql', async ({
+    page,
+  }) => {
+    await openReplicationSim(page);
+
+    await page
+      .locator('.scenario-card[data-scenario="zerosync-zonemap-dbos-rabitq-graphql"]')
+      .click();
+
+    await expect(page.locator('#primary-rows')).toContainText(
+      'ZeroSync ZoneMap DBOS RaBitQ GraphQL Task #4',
+    );
+    await expect(page.locator('#replica-rows')).toContainText(
+      'ZeroSync ZoneMap DBOS RaBitQ GraphQL Task #5',
+    );
+    await expect(page.locator('#code-inspector')).toContainText('createZeroQuerySync');
+    await expect(page.locator('#code-inspector')).toContainText('createZoneMapIndex');
+    await expect(page.locator('#code-inspector')).toContainText('createDurableWorkflowEngine');
+    await expect(page.locator('#code-inspector')).toContainText('createZanzibarEngine');
+    await expect(page.locator('#code-inspector')).toContainText('createRaBitQIndex');
+    await expect(page.locator('#code-inspector')).toContainText('createGraphqlEngine');
+    await expect(page.locator('#event-feed')).toContainText('Scenario 32');
+    await expect(page.locator('#event-feed')).toContainText('FB_QUERY_SUBSCRIPTIONS$');
+    await expect(page.locator('#event-feed')).toContainText('FB_ZONEMAP_INDEX$');
+    await expect(page.locator('#event-feed')).toContainText('FB_DBOS_WORKFLOWS$');
+    await expect(page.locator('#event-feed')).toContainText('FB_ZANZIBAR_TUPLES$');
+    await expect(page.locator('#event-feed')).toContainText('FB_RABITQ_INDEX$');
+    await expect(page.locator('#event-feed')).toContainText('FB_GRAPHQL_META$');
+  });
 });

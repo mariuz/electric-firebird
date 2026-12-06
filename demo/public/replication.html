@@ -552,6 +552,10 @@
           <strong>31. PowerSync Merkle Sync Buckets + Roaring Bitmaps &amp; <code>ASOF JOIN</code>, Dynamic Masking / DP, <code>HALFVEC</code>/<code>DiskANN</code> &amp; SQL/MED FDW</strong>
           <span>Reconcile <code>O(k log N)</code> <code>createSyncBucketEngine()</code> in <code>FB_SYNC_BUCKETS$</code>, intersect <code>createRoaringBitmap()</code> + <code>ASOF JOIN</code>, enforce <code>createDataPrivacyEngine()</code>, search <code>createDiskAnnIndex()</code>, and push down <code>createForeignDataWrapper()</code> + Knex!</span>
         </button>
+        <button type="button" class="scenario-card" data-scenario="zerosync-zonemap-dbos-rabitq-graphql">
+          <strong>32. <code>Zero</code> Query AST Sync &amp; <code>HLC</code> CRDTs + Zone Maps / <code>MATCH_RECOGNIZE</code>, <code>DBOS</code> Workflows &amp; <code>Zanzibar</code>, <code>RaBitQ</code>/<code>GraphRAG</code> &amp; <code>pg_graphql</code></strong>
+          <span>Hydrate ref-counted <code>createZeroQuerySync()</code> + per-column <code>createHlcColumnCrdt()</code>, prune <code>createZoneMapIndex()</code> + <code>executeMatchRecognize()</code>, checkpoint <code>createDurableWorkflowEngine()</code> + <code>createZanzibarEngine()</code>, search <code>createRaBitQIndex()</code>/<code>createGraphRagEngine()</code>, and serve <code>createGraphqlEngine()</code> + Replicache!</span>
+        </button>
       </section>
 
       <!-- Dual Database Nodes Grid -->

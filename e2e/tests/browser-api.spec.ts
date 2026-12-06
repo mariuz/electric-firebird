@@ -4344,4 +4344,56 @@ test.describe('FirebirdBrowser', () => {
     expect(result.hasFdw).toBe(true);
     expect(result.hasKnex).toBe(true);
   });
+
+  test('M38: HLC clocks, Split-Block Bloom filters, BITVEC Popcount codecs & Zero/DBOS/Zanzibar/RaBitQ/GraphQL/Replicache in browser bundle', async ({
+    page,
+  }) => {
+    const result = await page.evaluate(async () => {
+      const w = window as any;
+      const clockA = new w.FB.HybridLogicalClock({ nodeId: 'tabA' });
+      const clockB = new w.FB.HybridLogicalClock({ nodeId: 'tabB' });
+      const t1 = clockA.now(1000);
+      const t2 = clockB.receive(t1, 995);
+
+      const bf = new w.FB.SplitBlockBloomFilter(64, 10);
+      bf.add('tenant:acme');
+      const roundtripBf = w.FB.SplitBlockBloomFilter.fromBase64(bf.toBase64());
+
+      const bv1 = w.FB.parseBitVec('10110010');
+      const bv2 = w.FB.parseBitVec('10011010');
+      const ham = w.FB.bitVecHammingDistance(bv1, bv2);
+
+      const gsSql = w.FB.rewriteGroupingSetsSql(
+        'SELECT REGION, SUM(REV) AS TOTAL FROM SALES GROUP BY ROLLUP (REGION)',
+      );
+
+      return {
+        hlcOrdered: w.FB.compareHlc(t2, t1) > 0,
+        bfHit: roundtripBf.mightContain('tenant:acme'),
+        bfMiss: roundtripBf.mightContain('tenant:nonexistent-999'),
+        bitStr: w.FB.formatBitVec(bv1),
+        ham,
+        hasUnionAll: gsSql.includes('UNION ALL'),
+        hasZero: typeof w.FB.createZeroQuerySync === 'function',
+        hasDbos: typeof w.FB.createDurableWorkflowEngine === 'function',
+        hasZanzibar: typeof w.FB.createZanzibarEngine === 'function',
+        hasRaBitQ: typeof w.FB.createRaBitQIndex === 'function',
+        hasGraphql: typeof w.FB.createGraphqlEngine === 'function',
+        hasReplicache: typeof w.FB.createFirebirdReplicacheAdapter === 'function',
+      };
+    });
+
+    expect(result.hlcOrdered).toBe(true);
+    expect(result.bfHit).toBe(true);
+    expect(result.bfMiss).toBe(false);
+    expect(result.bitStr).toBe('10110010');
+    expect(result.ham).toBe(2);
+    expect(result.hasUnionAll).toBe(true);
+    expect(result.hasZero).toBe(true);
+    expect(result.hasDbos).toBe(true);
+    expect(result.hasZanzibar).toBe(true);
+    expect(result.hasRaBitQ).toBe(true);
+    expect(result.hasGraphql).toBe(true);
+    expect(result.hasReplicache).toBe(true);
+  });
 });

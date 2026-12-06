@@ -981,6 +981,14 @@ function getSetupCodeSnippet() {
     `  createDiskAnnIndex,`,
     `  createForeignDataWrapper,`,
     `  createFirebirdKnexClient,`,
+    `  createZeroQuerySync,`,
+    `  createHlcColumnCrdt,`,
+    `  createZoneMapIndex,`,
+    `  createDurableWorkflowEngine,`,
+    `  createZanzibarEngine,`,
+    `  createRaBitQIndex,`,
+    `  createGraphqlEngine,`,
+    `  createFirebirdReplicacheAdapter,`,
     `  createTenantReplicationSlice,`,
     `  createOptimisticMutationStore,`,
     `  createUndoRedoManager,`,
@@ -2849,6 +2857,39 @@ for (const btn of document.querySelectorAll('.scenario-card')) {
       activeCodeTab = 'setup';
       logEvent(
         `Scenario 31 (<code>createSyncBucketEngine</code> + <code>createRoaringBitmap</code> / <code>executeAsofJoin</code> + <code>createDataPrivacyEngine</code> + <code>createDiskAnnIndex</code> + <code>createForeignDataWrapper</code> + <code>createFirebirdKnexClient</code>): Reconciled <code>O(k log N)</code> Merkle sync buckets in <code>FB_SYNC_BUCKETS$</code> (${res.primaryToReplica.appliedCount} synced), intersected hybrid <code>RB32</code> Roaring Bitmaps in <code>FB_ROARING_BITMAPS$</code> + <code>ASOF JOIN</code>, enforced FPE masking in <code>FB_MASKING_POLICIES$</code> + DP <code>FB_PRIVACY_BUDGET$</code>, searched <code>Vamana</code> <code>FB_DISKANN_INDEX$</code>, and pushed down SQL/MED <code>FB_FDW_TABLES$</code> + Knex!`,
+        true,
+      );
+      await renderAll();
+    } else if (kind === 'zerosync-zonemap-dbos-rabitq-graphql') {
+      if (tenantFilterSelect.value !== 'acme' || colFilterSelect.value !== 'all') {
+        tenantFilterSelect.value = 'acme';
+        colFilterSelect.value = 'all';
+        await initSimulator();
+      }
+      const m38Ids = [nextTaskId++, nextTaskId++];
+      for (const id of m38Ids) {
+        await primaryDb.execute(
+          'INSERT INTO TASKS (ID, TENANT_ID, TITLE, PRIORITY, STOCK, TAGS, DONE, SECRET_HASH) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [
+            id,
+            'acme',
+            `ZeroSync ZoneMap DBOS RaBitQ GraphQL Task #${id}`,
+            'CRITICAL',
+            230 + id,
+            'zero-hlc-sync,zonemap-cep,dbos-zanzibar,rabitq-graphrag,pg-graphql-replicache',
+            0,
+            `zero:hlc:sbbf:dbos:rabitq_${id}`,
+          ],
+        );
+      }
+
+      simChangelogSeq++;
+      simEnginePubState.sequenceValue = m38Ids[m38Ids.length - 1];
+      const res = await replicator.sync();
+
+      activeCodeTab = 'setup';
+      logEvent(
+        `Scenario 32 (<code>createZeroQuerySync</code> / <code>createHlcColumnCrdt</code> + <code>createZoneMapIndex</code> / <code>executeMatchRecognize</code> + <code>createDurableWorkflowEngine</code> / <code>createZanzibarEngine</code> + <code>createRaBitQIndex</code> / <code>createGraphRagEngine</code> + <code>createGraphqlEngine</code> + <code>createFirebirdReplicacheAdapter</code>): Hydrated ref-counted AST queries in <code>FB_QUERY_SUBSCRIPTIONS$</code> &amp; merged per-column HLC CRDTs in <code>FB_HLC_META$</code> (${res.primaryToReplica.appliedCount} synced), pruned <code>SBBF</code> Zone Maps in <code>FB_ZONEMAP_INDEX$</code> + <code>MATCH_RECOGNIZE</code>, checkpointed sagas in <code>FB_DBOS_WORKFLOWS$</code> &amp; checked <code>FB_ZANZIBAR_TUPLES$</code>, rescored <code>32x</code> <code>RaBitQ</code> in <code>FB_RABITQ_INDEX$</code> + Louvain <code>FB_GRAPH_COMMUNITIES$</code>, and served <code>FB_GRAPHQL_META$</code> + Replicache!`,
         true,
       );
       await renderAll();

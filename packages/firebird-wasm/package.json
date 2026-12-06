@@ -102,6 +102,10 @@
       "types": "./dist/knex/index.d.ts",
       "default": "./dist/knex/index.js"
     },
+    "./replicache": {
+      "types": "./dist/replicache/index.d.ts",
+      "default": "./dist/replicache/index.js"
+    },
     "./vector": {
       "types": "./dist/vector/index.d.ts",
       "default": "./dist/vector/index.js"

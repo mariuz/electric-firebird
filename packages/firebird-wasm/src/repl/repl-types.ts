@@ -51,6 +51,7 @@ import type { PersistedDeltaTableSummary } from '../delta-lake';
 import type { PersistedPartitionInfo } from '../partition-manager';
 import type { PersistedForeignTableInfo } from '../foreign-data-wrapper';
 import type { PersistedMaskingPolicyInfo } from '../data-privacy';
+import type { PersistedWorkflowInfo, ZanzibarTuple } from '../dbos-zanzibar';
 
 export type {
   WorkloadAdvisorReport,
@@ -72,6 +73,8 @@ export type {
   PersistedPartitionInfo,
   PersistedForeignTableInfo,
   PersistedMaskingPolicyInfo,
+  PersistedWorkflowInfo,
+  ZanzibarTuple,
 };
 
 /** Persisted 2D Spatial R-Tree index summary (`FB_SPATIAL_INDEX$`) displayed in `<firebird-repl>` (`M29 Item 5`). */
@@ -288,6 +291,8 @@ export interface FirebirdReplElement extends HTMLElement {
   partitions(): Promise<PersistedPartitionInfo[]>;
   foreignTables(): Promise<PersistedForeignTableInfo[]>;
   maskingPolicies(): Promise<PersistedMaskingPolicyInfo[]>;
+  workflows(): Promise<PersistedWorkflowInfo[]>;
+  zanzibarTuples(): Promise<ZanzibarTuple[]>;
   previewSchemaDiff(desiredSource: DeclarativeSchemaInput): Promise<SchemaSyncResult | null>;
   applySchemaPush(
     desiredSource: DeclarativeSchemaInput,

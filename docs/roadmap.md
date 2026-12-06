@@ -2273,6 +2273,32 @@ Next-horizon improvements across **Replication**, **Speed & Performance**, **Int
 
 ---
 
+### M38 — `Zero`-Style Query-Driven AST Sync & `HLC` Per-Column CRDTs, Zone-Map / Split-Block Bloom Pruning + SQL:2016 `MATCH_RECOGNIZE`, `DBOS`-Style Durable Workflows & `Zanzibar` ReBAC, `RaBitQ` (`BITVEC` `32x`) + `GraphRAG` Community Search & `pg_graphql` Engine + `Replicache` Adapter
+
+- [x] **1. Rocicorp `Zero`-Style Query-Driven AST Sync & Hybrid Logical Clock (`HLC`) Per-Column `LWW` CRDTs (`createZeroQuerySync`, `createHlcColumnCrdt`, `FB_QUERY_SUBSCRIPTIONS$`, `FB_HLC_META$`).**
+      Subscribe to dynamic parameterized AST/SQL queries on demand with reference-counted TTL eviction (`FB_QUERY_SUBSCRIPTIONS$`) so unmounted views
+      garbage-collect unreferenced cached rows, paired with monotonic Hybrid Logical Clock (`<wallMs>:<counter>:<nodeId>`) per-column `LWW` state CRDTs
+      (`FB_HLC_META$`) that merge concurrent offline edits to disjoint columns of the same row without false row-level conflicts.
+- [x] **2. Columnar Zone Maps, Parquet Split-Block Bloom Filters & SQL:2016 `MATCH_RECOGNIZE` / `GROUPING SETS` (`createZoneMapIndex`, `executeMatchRecognize`, `rewriteGroupingSetsSql`, `FB_ZONEMAP_INDEX$`).**
+      Add per-chunk min/max/null Zone Maps and 8-word Split-Block Bloom Filters (`FB_ZONEMAP_INDEX$`) for `O(1)` chunk skipping on range and equality
+      predicates, paired with a SQL:2016 `MATCH_RECOGNIZE` Complex Event Processing (`PATTERN`, `DEFINE`, `MEASURES`) engine and `GROUPING SETS` /
+      `CUBE` / `ROLLUP` SQL compiler.
+- [x] **3. `DBOS`-Style Transactional Durable Workflows (`@step` Checkpointed Sagas) & Google `Zanzibar` / `OpenFGA` ReBAC Engine (`createDurableWorkflowEngine`, `createZanzibarEngine`, `FB_DBOS_WORKFLOWS$`, `FB_ZANZIBAR_TUPLES$`).**
+      Execute crash-resilient multi-step workflows and compensating sagas transactionally checkpointed in `FB_DBOS_WORKFLOWS$` & `FB_DBOS_STEPS$`,
+      alongside a `Zanzibar` relationship tuple store (`user`, `relation`, `object`, userset rewrites, transitive `check()`, `expand()`, and
+      `listAllowedObjects()`) persisted in `FB_ZANZIBAR_TUPLES$`.
+- [x] **4. `pgvector` Binary Quantization (`BITVEC`) + SIGMOD `RaBitQ` (`32x` Compression) & `GraphRAG` Community Summarization (`firebird-wasm/vector`, `FB_RABITQ_INDEX$`, `FB_GRAPH_COMMUNITIES$`).**
+      Add `BITVEC` codecs (`encodeBitVec`, `decodeBitVec`, Hamming & Jaccard Popcount distance), `RaBitQ` randomized binary quantization with corrective
+      norm/angle factors (`createRaBitQIndex`, `FB_RABITQ_INDEX$`) and two-stage rescoring, plus modularity-based Louvain community clustering &
+      hierarchical global/local `GraphRAG` search (`createGraphRagEngine`, `FB_GRAPH_COMMUNITIES$`).
+- [x] **5. `pg_graphql` Automatic GraphQL CRUD, Relay Connections & `@live` Subscriptions (`createGraphqlEngine`) + `Replicache` Sync Adapter (`firebird-wasm/replicache`), `<firebird-repl>` Workflow/Zanzibar Inspector & Scenario 32.**
+      Introspect Firebird tables and foreign keys to serve zero-config GraphQL queries, mutations, Relay cursor connections, batched relation joins, and
+      `@live` reactive subscriptions (`FB_GRAPHQL_META$`), ship `createFirebirdReplicacheAdapter` (`firebird-wasm/replicache`), surface `<firebird-repl>`
+      `repl.workflows()` & `repl.zanzibarTuples()` inspectors, add Simulator **Scenario 32** (`zerosync-zonemap-dbos-rabitq-graphql`), and keep every
+      non-test `.ts` file strictly `< 1,000` lines.
+
+---
+
 ## 5. Test coverage added alongside this review
 
 `src/browser/` was excluded from Jest and had no browser tests.  It now has 73

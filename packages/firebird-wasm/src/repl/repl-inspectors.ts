@@ -24,7 +24,7 @@ import {
   appendPresenceAndAuditSections,
   appendSpatialAndTimeSeriesSections,
 } from './repl-presence-audit';
-import { appendM37ReplSections } from './repl-m37-sections';
+import { appendM37ReplSections, appendM38ReplSections } from './repl-m37-sections';
 import {
   fetchReplArrowInspector,
   fetchReplMaterializedViews,
@@ -68,6 +68,7 @@ import type {
   PersistedMaskingPolicyInfo,
   PersistedPartitionInfo,
   PersistedSketchSummary,
+  PersistedWorkflowInfo,
   PropertyGraphSummary,
   ReplArrowInspectorInfo,
   ReplDatabase,
@@ -78,6 +79,7 @@ import type {
   TemporalTableInfo,
   TimeSeriesPolicyInfo,
   TrigramIndexInfo,
+  ZanzibarTuple,
 } from './repl-types';
 
 export interface ReplInspectorRenderContext {
@@ -106,6 +108,8 @@ export interface ReplInspectorRenderContext {
   readonly lastPartitions?: readonly PersistedPartitionInfo[];
   readonly lastForeignTables?: readonly PersistedForeignTableInfo[];
   readonly lastMaskingPolicies?: readonly PersistedMaskingPolicyInfo[];
+  readonly lastWorkflows?: readonly PersistedWorkflowInfo[];
+  readonly lastZanzibarTuples?: readonly ZanzibarTuple[];
   readonly lastSchemaDiff?: SchemaSyncResult | null;
   readonly schemaDiffDraft?: string;
   readonly lastMigrations: AppliedMigration[];
@@ -756,6 +760,10 @@ export function renderReplInspector(ctx: ReplInspectorRenderContext): void {
       appendM37ReplSections(panel, {
         foreignTables: ctx.lastForeignTables,
         maskingPolicies: ctx.lastMaskingPolicies,
+      });
+      appendM38ReplSections(panel, {
+        workflows: ctx.lastWorkflows,
+        zanzibarTuples: ctx.lastZanzibarTuples,
       });
 
       if (ctx.onPreviewSchemaDiff || ctx.lastSchemaDiff) {

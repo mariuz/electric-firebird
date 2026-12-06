@@ -60,6 +60,7 @@ export * from './quantization';
 export * from './udr-functions';
 export * from './sparse-colbert-pq';
 export * from './halfvec-diskann';
+export * from './rabitq-graphrag';
 export * from '../knowledge-graph';
 export {
   DEFAULT_SEMANTIC_CACHE_TABLE,

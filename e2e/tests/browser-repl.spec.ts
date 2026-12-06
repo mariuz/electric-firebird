@@ -1136,6 +1136,63 @@ test.describe('<firebird-repl>', () => {
     expect(outcome.inspectorText).toContain('Dynamic Data Masking Policies (FB_MASKING_POLICIES$)');
   });
 
+  test('M38: <firebird-repl> workflows() and zanzibarTuples() inspect FB_DBOS_WORKFLOWS$ and FB_ZANZIBAR_TUPLES$', async ({
+    page,
+  }) => {
+    await page.goto('/no-isolation/browser-harness-frameworks-st');
+    await page.waitForFunction(() => Boolean((window as any).FB && (window as any).Frameworks));
+    const outcome = await page.evaluate(async () => {
+      const w = window as any;
+      w.Frameworks.FBRepl.defineFirebirdRepl('firebird-repl-m38');
+      const db = new w.FB.FirebirdBrowser('memory://repl-m38');
+
+      const repl = document.createElement('firebird-repl-m38') as any;
+      repl.db = db;
+      document.getElementById('app')!.replaceChildren(repl);
+
+      const emptyWf = await repl.workflows();
+      const emptyZn = await repl.zanzibarTuples();
+
+      const wfEngine = await w.FB.createDurableWorkflowEngine(db);
+      await wfEngine.runWorkflow(
+        { workflowId: 'order-42', workflowName: 'checkoutSaga' },
+        async (ctx: any) => {
+          const r1 = await ctx.step('reserveInventory', () => ({ reserved: true }));
+          const r2 = await ctx.step('chargeCard', () => ({ charged: 99 }));
+          return { ...r1, ...r2 };
+        },
+      );
+
+      const zanzibar = await w.FB.createZanzibarEngine(db);
+      await zanzibar.writeTuples([
+        { object: 'doc:roadmap', relation: 'viewer', user: 'user:alice' },
+      ]);
+
+      await repl.toggleInspector('schema');
+      const activeWf = await repl.workflows();
+      const activeZn = await repl.zanzibarTuples();
+      const inspectorText = repl.shadowRoot?.querySelector('.inspector-body')?.textContent ?? '';
+
+      await db.close();
+      return {
+        emptyWfLen: emptyWf.length,
+        emptyZnLen: emptyZn.length,
+        wfId: activeWf[0]?.workflowId ?? '',
+        wfSteps: activeWf[0]?.completedSteps ?? 0,
+        znObj: activeZn[0]?.object ?? '',
+        inspectorText,
+      };
+    });
+
+    expect(outcome.emptyWfLen).toBe(0);
+    expect(outcome.emptyZnLen).toBe(0);
+    expect(outcome.wfId).toBe('order-42');
+    expect(outcome.wfSteps).toBe(2);
+    expect(outcome.znObj).toBe('doc:roadmap');
+    expect(outcome.inspectorText).toContain('Durable DBOS Workflows (FB_DBOS_WORKFLOWS$)');
+    expect(outcome.inspectorText).toContain('Zanzibar ReBAC Tuples (FB_ZANZIBAR_TUPLES$)');
+  });
+
   test('takes a db property set before it was defined, and reports runs', async ({ page }) => {
     await page.goto('/no-isolation/browser-harness-frameworks-st');
     await page.waitForFunction(() => Boolean((window as any).FB && (window as any).Frameworks));
