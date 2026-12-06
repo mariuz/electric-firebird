@@ -1026,6 +1026,62 @@ test.describe('<firebird-repl>', () => {
     expect(outcome.inspectorText).toContain('Probabilistic OLAP Sketches (FB_SKETCHES$)');
   });
 
+  test('M36: <firebird-repl> deltaTables() and partitions() inspect FB_DELTA_TABLES$ and FB_PARTITIONS$', async ({
+    page,
+  }) => {
+    await page.goto('/no-isolation/browser-harness-frameworks-st');
+    await page.waitForFunction(() => Boolean((window as any).FB && (window as any).Frameworks));
+    const outcome = await page.evaluate(async () => {
+      const w = window as any;
+      w.Frameworks.FBRepl.defineFirebirdRepl('firebird-repl-m36');
+      const db = new w.FB.FirebirdBrowser('memory://repl-m36');
+
+      const repl = document.createElement('firebird-repl-m36') as any;
+      repl.db = db;
+      document.getElementById('app')!.replaceChildren(repl);
+
+      const emptyDl = await repl.deltaTables();
+      const emptyPt = await repl.partitions();
+
+      const dl = await w.FB.createDeltaLakeTable({ name: 'events_delta', catalogDb: db });
+      await dl.appendRows([{ id: 1, tag: 'hit' }]);
+
+      const pm = await w.FB.createPartitionManager(db);
+      await pm.createPartitionedTable({
+        table: 'LOGS_PART',
+        columns: [
+          { name: 'ID', type: 'INTEGER', primaryKey: true },
+          { name: 'DAY_NO', type: 'INTEGER', notNull: true },
+        ],
+        partitionBy: { strategy: 'range', column: 'DAY_NO' },
+        partitions: [
+          { childTable: 'LOGS_PART_P0', bound: { kind: 'range', lowerBound: 0, upperBound: 7 } },
+        ],
+      });
+
+      await repl.toggleInspector('schema');
+      const activeDl = await repl.deltaTables();
+      const activePt = await repl.partitions();
+      const inspectorText = repl.shadowRoot?.querySelector('.inspector-body')?.textContent ?? '';
+
+      await db.close();
+      return {
+        emptyDlLen: emptyDl.length,
+        emptyPtLen: emptyPt.length,
+        dlName: activeDl[0]?.tableName ?? '',
+        ptChild: activePt[0]?.childTable ?? '',
+        inspectorText,
+      };
+    });
+
+    expect(outcome.emptyDlLen).toBe(0);
+    expect(outcome.emptyPtLen).toBe(0);
+    expect(outcome.dlName).toBe('events_delta');
+    expect(outcome.ptChild).toBe('LOGS_PART_P0');
+    expect(outcome.inspectorText).toContain('Delta Lake Tables (FB_DELTA_TABLES$)');
+    expect(outcome.inspectorText).toContain('Declarative Table Partitions (FB_PARTITIONS$)');
+  });
+
   test('takes a db property set before it was defined, and reports runs', async ({ page }) => {
     await page.goto('/no-isolation/browser-harness-frameworks-st');
     await page.waitForFunction(() => Boolean((window as any).FB && (window as any).Frameworks));

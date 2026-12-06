@@ -567,4 +567,31 @@ test.describe('Replication Simulator v2 (replication.html)', () => {
     await expect(page.locator('#event-feed')).toContainText('SCRAM-SHA-256');
     await expect(page.locator('#event-feed')).toContainText('FB_SKETCHES$');
   });
+
+  test('Scenario 30: Atomic Multi-Shape Barriers + Delta Lake & PIVOT/QUALIFY, pg_partman Partitioning, Agent Memory & Arrow Flight RPC', async ({
+    page,
+  }) => {
+    await openReplicationSim(page);
+
+    await page
+      .locator('.scenario-card[data-scenario="multishape-deltalake-partman-agentmem-flight"]')
+      .click();
+
+    await expect(page.locator('#primary-rows')).toContainText(
+      'MultiShape Delta Partman AgentMem Flight Task #4',
+    );
+    await expect(page.locator('#replica-rows')).toContainText(
+      'MultiShape Delta Partman AgentMem Flight Task #5',
+    );
+    await expect(page.locator('#code-inspector')).toContainText('createAtomicMultiShapeSync');
+    await expect(page.locator('#code-inspector')).toContainText('createDeltaLakeTable');
+    await expect(page.locator('#code-inspector')).toContainText('createPartitionManager');
+    await expect(page.locator('#code-inspector')).toContainText('createAgentMemoryStore');
+    await expect(page.locator('#code-inspector')).toContainText('createArrowFlightServer');
+    await expect(page.locator('#event-feed')).toContainText('Scenario 30');
+    await expect(page.locator('#event-feed')).toContainText('FB_SHAPE_BARRIERS$');
+    await expect(page.locator('#event-feed')).toContainText('FB_DELTA_TABLES$');
+    await expect(page.locator('#event-feed')).toContainText('FB_PARTITIONS$');
+    await expect(page.locator('#event-feed')).toContainText('FB_AGENT_MEMORY$');
+  });
 });

@@ -4254,4 +4254,46 @@ test.describe('FirebirdBrowser', () => {
     expect(result.hasBranchMgr).toBe(true);
     expect(result.hasSequelize).toBe(true);
   });
+
+  test('M36: Multi-shape FK topo sort, Delta Lake _delta_log, DuckDB QUALIFY/PIVOT rewriter, partition pruning, agent memory & Arrow Flight/MikroORM in browser bundle', async ({
+    page,
+  }) => {
+    const result = await page.evaluate(async () => {
+      const w = window as any;
+      const topo = w.FB.topologicalSortTablesByFk(
+        ['ORDER_ITEMS', 'ORDERS'],
+        [{ childTable: 'ORDER_ITEMS', parentTable: 'ORDERS' }],
+      );
+
+      const dl = await w.FB.createDeltaLakeTable({ name: 'browser_delta' });
+      const c0 = await dl.appendRows([{ id: 1, val: 42 }], { timestampMs: 100 });
+      const r0 = await dl.readVersion({ version: 0 });
+
+      const qualifySql = w.FB.rewriteAnalyticalSql(
+        'SELECT DEPT, REV FROM SALES QUALIFY ROW_NUMBER() OVER (PARTITION BY DEPT ORDER BY REV DESC) = 1',
+      );
+
+      return {
+        insertOrder: topo.insertOrder,
+        deleteOrder: topo.deleteOrder,
+        dlVer: c0.version,
+        dlRows: r0.rows.length,
+        hasQualifyCte: qualifySql.includes('_FB_QUALIFY$'),
+        hasPartMgr: typeof w.FB.createPartitionManager === 'function',
+        hasAgentMem: typeof w.FB.createAgentMemoryStore === 'function',
+        hasFlight: typeof w.FB.createArrowFlightServer === 'function',
+        hasMikro: typeof w.FB.createFirebirdMikroOrmDriver === 'function',
+      };
+    });
+
+    expect(result.insertOrder).toEqual(['ORDERS', 'ORDER_ITEMS']);
+    expect(result.deleteOrder).toEqual(['ORDER_ITEMS', 'ORDERS']);
+    expect(result.dlVer).toBe(0);
+    expect(result.dlRows).toBe(1);
+    expect(result.hasQualifyCte).toBe(true);
+    expect(result.hasPartMgr).toBe(true);
+    expect(result.hasAgentMem).toBe(true);
+    expect(result.hasFlight).toBe(true);
+    expect(result.hasMikro).toBe(true);
+  });
 });

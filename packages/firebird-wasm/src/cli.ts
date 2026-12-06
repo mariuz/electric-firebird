@@ -76,6 +76,7 @@ import {
 } from './cli-m33-commands';
 import { runCliExportIceberg } from './cli-m34-commands';
 import { runCliBranch } from './cli-m35-commands';
+import { runCliExportDelta } from './cli-m36-commands';
 export {
   startCliReplicationServer,
   type CliReplicationServerHandle,
@@ -948,6 +949,12 @@ export async function runCli(
         });
       case 'branch':
         return runCliBranch({ ...tableCtx, err });
+      case 'export-delta':
+        return runCliExportDelta({
+          ...tableCtx,
+          err,
+          createFsStore: createFsObjectStoreAdapter,
+        });
 
       default: {
         err(`Unknown command "${cmd}". Run "firebird-wasm --help" for usage.\n`);

@@ -76,6 +76,14 @@ import {
   fetchPersistedSketches,
   type PersistedSketchSummary,
 } from '../olap-sketches';
+import {
+  fetchPersistedDeltaTables,
+  type PersistedDeltaTableSummary,
+} from '../delta-lake';
+import {
+  fetchPersistedPartitions,
+  type PersistedPartitionInfo,
+} from '../partition-manager';
 import type { OptimisticMutationStore } from '../optimistic-store';
 import type { UndoRedoEntry, UndoRedoManager } from '../undo-redo';
 import type { ReplicationStats } from '../replication';
@@ -427,6 +435,8 @@ export function appendSpatialAndTimeSeriesSections(
     ltreeIndexes?: readonly LtreeIndexInfo[];
     branches?: readonly PersistedDatabaseBranch[];
     sketches?: readonly PersistedSketchSummary[];
+    deltaTables?: readonly PersistedDeltaTableSummary[];
+    partitions?: readonly PersistedPartitionInfo[];
   },
 ): void {
   if (opts.spatialIndexes && opts.spatialIndexes.length > 0) {
@@ -694,6 +704,60 @@ export function appendSpatialAndTimeSeriesSections(
     }
     skBox.append(skList);
     panel.append(skBox);
+  }
+
+  if (opts.deltaTables && opts.deltaTables.length > 0) {
+    const dlBox = el('div', 'schema-sub delta-tables-panel');
+    const title = el('div', 'schema-group-title');
+    title.textContent = 'Delta Lake Tables (FB_DELTA_TABLES$)';
+    dlBox.append(title);
+    const dlList = el('ul', 'schema-list delta-table-list');
+    for (const d of opts.deltaTables) {
+      const li = el('li', 'schema-meta-item delta-table-item');
+      const nameSpan = el('span', 'col-name');
+      nameSpan.textContent = `${d.tableName} (${d.location})`;
+      const badge = el('span', 'schema-badge');
+      badge.textContent = `v${d.currentVersion} · files:${d.activeFiles} · rows:${d.totalRecords}`;
+      li.append(nameSpan, badge);
+      dlList.append(li);
+    }
+    dlBox.append(dlList);
+    panel.append(dlBox);
+  }
+
+  if (opts.partitions && opts.partitions.length > 0) {
+    const ptBox = el('div', 'schema-sub partitions-panel');
+    const title = el('div', 'schema-group-title');
+    title.textContent = 'Declarative Table Partitions (FB_PARTITIONS$)';
+    ptBox.append(title);
+    const ptList = el('ul', 'schema-list partition-list');
+    for (const p of opts.partitions) {
+      const li = el('li', 'schema-meta-item partition-item');
+      const nameSpan = el('span', 'col-name');
+      nameSpan.textContent = `${p.parentTable} → ${p.childTable}`;
+      const badge = el('span', 'schema-badge');
+      badge.textContent = `${p.strategy.toUpperCase()}(${p.partitionColumn}) ${p.boundSummary}${p.attached ? '' : ' · DETACHED'}`;
+      li.append(nameSpan, badge);
+      ptList.append(li);
+    }
+    ptBox.append(ptList);
+    panel.append(ptBox);
+  }
+}
+
+export async function fetchReplDeltaTables(db: ReplDatabase): Promise<PersistedDeltaTableSummary[]> {
+  try {
+    return await fetchPersistedDeltaTables(createReplObjectQueryAdapter(db));
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchReplPartitions(db: ReplDatabase): Promise<PersistedPartitionInfo[]> {
+  try {
+    return await fetchPersistedPartitions(createReplObjectQueryAdapter(db));
+  } catch {
+    return [];
   }
 }
 

@@ -2220,6 +2220,33 @@ Next-horizon improvements across **Replication**, **Speed & Performance**, **Int
 
 ---
 
+### M36 — Atomic Multi-Shape Transaction Barriers, Delta Lake (`_delta_log`) + DuckDB Analytical SQL (`PIVOT` / `QUALIFY`), `pg_partman` Declarative Table Partitioning, Bi-Temporal Agentic Memory Store & Apache Arrow Flight RPC + `MikroORM` Driver
+
+- [x] **1. Electric Atomic Multi-Shape Transaction Barrier & FK-Ordered Coalescer (`createAtomicMultiShapeSync`, `FB_SHAPE_BARRIERS$`).**
+      Eliminate cross-table foreign-key tearing across independent `/v1/shape` streams by staging multi-shape change batches by source `txid`
+      in `FB_SHAPE_BARRIERS$`, topologically sorting `INSERT`/`UPDATE` (parent-before-child) and `DELETE` (child-before-parent) operations via
+      `RDB$REF_CONSTRAINTS`, and committing multi-table updates inside a single atomic Firebird transaction.
+- [x] **2. Delta Lake Open Lakehouse Format (`_delta_log`) & DuckDB-Style Analytical SQL Rewriter (`createDeltaLakeTable`, `rewriteAnalyticalSql`, `FB_DELTA_TABLES$` & CLI `export-delta`).**
+      Implement the Delta Lake transaction log specification (`_delta_log/00000000000000000000.json` `protocol`/`metaData`/`commitInfo`/`add`/`remove`
+      actions + `_last_checkpoint` `PAR1` checkpoints, optimistic conflict detection, `vacuum()`, and version/timestamp time-travel in
+      `FB_DELTA_TABLES$` + `firebird-wasm export-delta`), paired with `rewriteAnalyticalSql()` compiling `QUALIFY`, `PIVOT`, `UNPIVOT`,
+      `GROUP BY ALL`, and `SELECT * EXCLUDE (...)` into standard Firebird 5.0 SQL.
+- [x] **3. `pg_partman`-Style Declarative Range / List / Hash Table Partitioning & Compile-Time Partition Pruning (`createPartitionManager`, `FB_PARTITIONS$`).**
+      Provision child partition tables behind a unified `UNION ALL` SQL `VIEW` with PSQL `INSTEAD OF` routing triggers in `FB_PARTITIONS$`,
+      compile-time `WHERE` partition pruning (`rewritePartitionedSelect`), `premakePartitions()`, `detachPartition()`, and instant retention
+      drops (`dropExpiredPartitions()`).
+- [x] **4. Bi-Temporal Agentic Memory Store, Decay Reranker & LangGraph / Vercel AI Checkpointer (`createAgentMemoryStore`, `FB_AGENT_MEMORY$`).**
+      Add episodic & temporal entity-fact memory (`validFrom` / `invalidatedAt` fact supersession) persisted in `FB_AGENT_MEMORY$` and
+      `FB_AGENT_CHECKPOINTS$`, scored by joint lexical/vector relevance + exponential recency decay + importance weighting, token-budgeted
+      episode compaction, and LangGraph-style thread state checkpointing (`putCheckpoint`, `getCheckpoint`, `listCheckpoints`).
+- [x] **5. Apache Arrow Flight HTTP/WS Columnar RPC (`createArrowFlightServer`) + `MikroORM` Driver (`firebird-wasm/mikro-orm`), `<firebird-repl>` Delta/Partition Inspector & Scenario 30.**
+      Serve Arrow Flight `GetFlightInfo`, `DoGet` (streaming Arrow IPC V5 batches), `DoPut` (bulk Arrow ingestion), and `GetTables` over
+      WinterCG HTTP/WebSocket, ship `createFirebirdMikroOrmDriver` (`firebird-wasm/mikro-orm`), surface `<firebird-repl>` `repl.deltaTables()`
+      & `repl.partitions()` inspectors, add Simulator **Scenario 30** (`multishape-deltalake-partman-agentmem-flight`), and keep every non-test
+      `.ts` file strictly `< 1,000` lines.
+
+---
+
 ## 5. Test coverage added alongside this review
 
 `src/browser/` was excluded from Jest and had no browser tests.  It now has 73

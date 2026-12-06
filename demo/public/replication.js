@@ -969,6 +969,12 @@ function getSetupCodeSnippet() {
     `  createPqVectorIndex,`,
     `  createSketchStore,`,
     `  createFirebirdSequelizeDialect,`,
+    `  createAtomicMultiShapeSync,`,
+    `  createDeltaLakeTable,`,
+    `  createPartitionManager,`,
+    `  createAgentMemoryStore,`,
+    `  createArrowFlightServer,`,
+    `  createFirebirdMikroOrmDriver,`,
     `  createTenantReplicationSlice,`,
     `  createOptimisticMutationStore,`,
     `  createUndoRedoManager,`,
@@ -2771,6 +2777,39 @@ for (const btn of document.querySelectorAll('.scenario-card')) {
       activeCodeTab = 'setup';
       logEvent(
         `Scenario 29 (<code>createElectricIngestServer</code> + <code>createBranchManager</code> + <code>SCRAM-SHA-256</code> / <code>createPgWirePooler</code> + <code>parseSparseVec</code> / <code>colbertMaxSim</code> / <code>createPqVectorIndex</code> + <code>createSketchStore</code> + <code>createFirebirdSequelizeDialect</code>): Deduplicated write-path mutators in <code>FB_MUTATION_LEDGER$</code> (${res.primaryToReplica.appliedCount} synced), 3-way merged CoW database branches in <code>FB_BRANCHES$</code>, authenticated <code>pgwire</code> <code>SCRAM-SHA-256</code> over <code>PgBouncer</code> transaction pooling, scored <code>SPARSEVEC</code> + <code>ColBERT</code> + <code>FB_VECTOR_PQ$</code>, and merged <code>HyperLogLog</code> / <code>T-Digest</code> sketches in <code>FB_SKETCHES$</code>!`,
+        true,
+      );
+      await renderAll();
+    } else if (kind === 'multishape-deltalake-partman-agentmem-flight') {
+      if (tenantFilterSelect.value !== 'acme' || colFilterSelect.value !== 'all') {
+        tenantFilterSelect.value = 'acme';
+        colFilterSelect.value = 'all';
+        await initSimulator();
+      }
+      const m36Ids = [nextTaskId++, nextTaskId++];
+      for (const id of m36Ids) {
+        await primaryDb.execute(
+          'INSERT INTO TASKS (ID, TENANT_ID, TITLE, PRIORITY, STOCK, TAGS, DONE, SECRET_HASH) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [
+            id,
+            'acme',
+            `MultiShape Delta Partman AgentMem Flight Task #${id}`,
+            'CRITICAL',
+            210 + id,
+            'multishape-barrier,delta-lake,pg-partman,agent-memory,arrow-flight',
+            0,
+            `barrier:delta:partman:agent:flight_${id}`,
+          ],
+        );
+      }
+
+      simChangelogSeq++;
+      simEnginePubState.sequenceValue = m36Ids[m36Ids.length - 1];
+      const res = await replicator.sync();
+
+      activeCodeTab = 'setup';
+      logEvent(
+        `Scenario 30 (<code>createAtomicMultiShapeSync</code> + <code>createDeltaLakeTable</code> / <code>rewriteAnalyticalSql</code> + <code>createPartitionManager</code> + <code>createAgentMemoryStore</code> + <code>createArrowFlightServer</code> + <code>createFirebirdMikroOrmDriver</code>): Committed FK-ordered multi-shape barriers in <code>FB_SHAPE_BARRIERS$</code> (${res.primaryToReplica.appliedCount} synced), checkpointed <code>_delta_log</code> in <code>FB_DELTA_TABLES$</code> + <code>PIVOT</code>/<code>QUALIFY</code>, pruned range partitions in <code>FB_PARTITIONS$</code>, recalled bi-temporal facts in <code>FB_AGENT_MEMORY$</code>, and streamed Arrow Flight <code>DoGet</code>/<code>DoPut</code> + MikroORM <code>UnitOfWork</code>!`,
         true,
       );
       await renderAll();

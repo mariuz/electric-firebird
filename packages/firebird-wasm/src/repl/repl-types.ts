@@ -47,6 +47,8 @@ import type { PersistedIcebergTableSummary } from '../iceberg';
 import type { LtreeIndexInfo } from '../ltree-range';
 import type { PersistedDatabaseBranch } from '../cow-branch';
 import type { PersistedSketchSummary } from '../olap-sketches';
+import type { PersistedDeltaTableSummary } from '../delta-lake';
+import type { PersistedPartitionInfo } from '../partition-manager';
 
 export type {
   WorkloadAdvisorReport,
@@ -64,6 +66,8 @@ export type {
   LtreeIndexInfo,
   PersistedDatabaseBranch,
   PersistedSketchSummary,
+  PersistedDeltaTableSummary,
+  PersistedPartitionInfo,
 };
 
 /** Persisted 2D Spatial R-Tree index summary (`FB_SPATIAL_INDEX$`) displayed in `<firebird-repl>` (`M29 Item 5`). */
@@ -276,6 +280,8 @@ export interface FirebirdReplElement extends HTMLElement {
   ltreeIndexes(): Promise<LtreeIndexInfo[]>;
   branches(): Promise<PersistedDatabaseBranch[]>;
   sketches(): Promise<PersistedSketchSummary[]>;
+  deltaTables(): Promise<PersistedDeltaTableSummary[]>;
+  partitions(): Promise<PersistedPartitionInfo[]>;
   previewSchemaDiff(desiredSource: DeclarativeSchemaInput): Promise<SchemaSyncResult | null>;
   applySchemaPush(
     desiredSource: DeclarativeSchemaInput,

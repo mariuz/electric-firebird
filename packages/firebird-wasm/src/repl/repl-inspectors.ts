@@ -61,7 +61,9 @@ import type {
   LtreeIndexInfo,
   PersistedCrdtDocSummary,
   PersistedDatabaseBranch,
+  PersistedDeltaTableSummary,
   PersistedIcebergTableSummary,
+  PersistedPartitionInfo,
   PersistedSketchSummary,
   PropertyGraphSummary,
   ReplArrowInspectorInfo,
@@ -97,6 +99,8 @@ export interface ReplInspectorRenderContext {
   readonly lastLtreeIndexes?: readonly LtreeIndexInfo[];
   readonly lastBranches?: readonly PersistedDatabaseBranch[];
   readonly lastSketches?: readonly PersistedSketchSummary[];
+  readonly lastDeltaTables?: readonly PersistedDeltaTableSummary[];
+  readonly lastPartitions?: readonly PersistedPartitionInfo[];
   readonly lastSchemaDiff?: SchemaSyncResult | null;
   readonly schemaDiffDraft?: string;
   readonly lastMigrations: AppliedMigration[];
@@ -741,6 +745,8 @@ export function renderReplInspector(ctx: ReplInspectorRenderContext): void {
         ltreeIndexes: ctx.lastLtreeIndexes,
         branches: ctx.lastBranches,
         sketches: ctx.lastSketches,
+        deltaTables: ctx.lastDeltaTables,
+        partitions: ctx.lastPartitions,
       });
 
       if (ctx.onPreviewSchemaDiff || ctx.lastSchemaDiff) {

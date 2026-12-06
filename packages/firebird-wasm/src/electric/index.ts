@@ -44,6 +44,7 @@ export {
   type ElectricSyncMode,
   type SubsetSnapshotRequest,
 } from './subset-ddl';
+export * from '../electric-multishape-barrier';
 import {
   ensureTableFromElectricSchema,
   fetchAndApplyShapeSubset,

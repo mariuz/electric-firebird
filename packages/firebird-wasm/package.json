@@ -94,6 +94,10 @@
       "types": "./dist/sequelize/index.d.ts",
       "default": "./dist/sequelize/index.js"
     },
+    "./mikro-orm": {
+      "types": "./dist/mikro-orm/index.d.ts",
+      "default": "./dist/mikro-orm/index.js"
+    },
     "./vector": {
       "types": "./dist/vector/index.d.ts",
       "default": "./dist/vector/index.js"
