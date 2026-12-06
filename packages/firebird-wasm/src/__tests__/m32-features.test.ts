@@ -43,6 +43,13 @@ import {
 } from '../age-graph';
 import { runCli } from '../cli';
 
+import { existsSync as wasmFileExists } from 'node:fs';
+import { resolve as resolveWasmPath } from 'node:path';
+
+// The engine's tests need the no-threads WASM build (packages/firebird-wasm/wasm/build.sh); without
+// it, as in CI's unit-test job, they are skipped, as in m18–m20.
+const HAS_ST_WASM = wasmFileExists(resolveWasmPath(__dirname, '../../dist/wasm/firebird-embedded-st.js'));
+
 const textEnc = new TextEncoder();
 const textDec = new TextDecoder();
 
@@ -106,7 +113,7 @@ describe('M32: TanStack DB Collections, Z-Set IVM, pgwire v3 Server, Electric Au
     expect(violations).toEqual([]);
   });
 
-  it('M32 Item 1: reconciles optimistic TanStack DB collection mutations, rolls back failures & emits live differential join deltas', async () => {
+  it.skipIf(!HAS_ST_WASM)('M32 Item 1: reconciles optimistic TanStack DB collection mutations, rolls back failures & emits live differential join deltas', async () => {
     const db = await openDatabase('memory://m32_tanstack');
     try {
       let confirmedTxId = 0;
@@ -211,7 +218,7 @@ describe('M32: TanStack DB Collections, Z-Set IVM, pgwire v3 Server, Electric Au
     }
   });
 
-  it('M32 Item 2: maintains algebraic Z-Set Incremental Views (`INNER JOIN` + `GROUP BY` + PSQL trigger `syncDeltas`) in O(Δ)', async () => {
+  it.skipIf(!HAS_ST_WASM)('M32 Item 2: maintains algebraic Z-Set Incremental Views (`INNER JOIN` + `GROUP BY` + PSQL trigger `syncDeltas`) in O(Δ)', async () => {
     const z = new ZSet<{ id: number }>();
     z.add('1', { id: 1 }, 2);
     z.add('1', { id: 1 }, -2);
@@ -286,7 +293,7 @@ describe('M32: TanStack DB Collections, Z-Set IVM, pgwire v3 Server, Electric Au
     }
   });
 
-  it('M32 Item 3: serves PostgreSQL v3 binary `pgwire` over TCP (`SSLRequest`, cleartext auth, Simple & Extended Query `$1..$n`) + CLI `serve-pgwire`', async () => {
+  it.skipIf(!HAS_ST_WASM)('M32 Item 3: serves PostgreSQL v3 binary `pgwire` over TCP (`SSLRequest`, cleartext auth, Simple & Extended Query `$1..$n`) + CLI `serve-pgwire`', async () => {
     const db = await openDatabase('memory://m32_pgwire');
     const pgServer = await createPgWireServer(db, {
       host: '127.0.0.1',
@@ -420,7 +427,7 @@ describe('M32: TanStack DB Collections, Z-Set IVM, pgwire v3 Server, Electric Au
     }
   });
 
-  it('M32 Item 4: enforces Electric Auth Proxy JWT tenant RLS, column allow-lists & rate limits + signed HMAC-SHA256 webhook outbox', async () => {
+  it.skipIf(!HAS_ST_WASM)('M32 Item 4: enforces Electric Auth Proxy JWT tenant RLS, column allow-lists & rate limits + signed HMAC-SHA256 webhook outbox', async () => {
     const db = await openDatabase('memory://m32_proxy');
     try {
       await db.exec(`
@@ -549,7 +556,7 @@ describe('M32: TanStack DB Collections, Z-Set IVM, pgwire v3 Server, Electric Au
     }
   });
 
-  it('M32 Item 5: evaluates AGE Cypher `*min..max` paths, multi-hop chains, weighted Dijkstra `shortestPath`, PageRank & connected components', async () => {
+  it.skipIf(!HAS_ST_WASM)('M32 Item 5: evaluates AGE Cypher `*min..max` paths, multi-hop chains, weighted Dijkstra `shortestPath`, PageRank & connected components', async () => {
     const db = await openDatabase('memory://m32_age_graph');
     try {
       const graph = await createGraphStore(db, { graphName: 'org_network' });

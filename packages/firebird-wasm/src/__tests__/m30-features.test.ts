@@ -33,6 +33,13 @@ import {
 } from '../browser';
 import { runCli } from '../cli';
 
+import { existsSync as wasmFileExists } from 'node:fs';
+import { resolve as resolveWasmPath } from 'node:path';
+
+// The engine's tests need the no-threads WASM build (packages/firebird-wasm/wasm/build.sh); without
+// it, as in CI's unit-test job, they are skipped, as in m18–m20.
+const HAS_ST_WASM = wasmFileExists(resolveWasmPath(__dirname, '../../dist/wasm/firebird-embedded-st.js'));
+
 describe('M30: Bitemporal History Tables, Event Sourcing & CQRS Projections, Auto-GraphQL/REST Gateway, Cross-DB Federation & Sub-1,000-Line Modularity', () => {
   it('enforces strict < 1,000-line source modularity across every non-test .ts file in src/', () => {
     const srcRoot = path.resolve(__dirname, '..');
@@ -56,7 +63,7 @@ describe('M30: Bitemporal History Tables, Event Sourcing & CQRS Projections, Aut
     expect(oversized).toEqual([]);
   });
 
-  it('M30 Item 1: captures system-versioned PSQL history, queries FOR SYSTEM_TIME AS OF / BETWEEN, diffs row revisions, reverts rows & prunes history', async () => {
+  it.skipIf(!HAS_ST_WASM)('M30 Item 1: captures system-versioned PSQL history, queries FOR SYSTEM_TIME AS OF / BETWEEN, diffs row revisions, reverts rows & prunes history', async () => {
     expect(parseTemporalTimestampMs(1_700_000_000_000)).toBe(1_700_000_000_000);
     expect(parseTemporalTimestampMs('2026-01-01T00:00:00.000Z')).toBe(
       Date.parse('2026-01-01T00:00:00.000Z'),
@@ -165,7 +172,7 @@ describe('M30: Bitemporal History Tables, Event Sourcing & CQRS Projections, Aut
     }
   });
 
-  it('M30 Item 2: enforces optimistic concurrency, upcasts events, auto-snapshots aggregates, runs & rebuilds CQRS projections + CLI projections', async () => {
+  it.skipIf(!HAS_ST_WASM)('M30 Item 2: enforces optimistic concurrency, upcasts events, auto-snapshots aggregates, runs & rebuilds CQRS projections + CLI projections', async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fb-m30-ev-'));
     const dbFile = path.join(tmpDir, 'events.fdb');
     const db = new FirebirdBrowser('memory://m30-eventstore', { autoPersist: false });
@@ -338,7 +345,7 @@ describe('M30: Bitemporal History Tables, Event Sourcing & CQRS Projections, Aut
     }
   });
 
-  it('M30 Item 3: serves introspected GraphQL (with DataLoader FK batching & mutations), REST CRUD, JWT rls & OpenAPI 3.1 + CLI serve-api', async () => {
+  it.skipIf(!HAS_ST_WASM)('M30 Item 3: serves introspected GraphQL (with DataLoader FK batching & mutations), REST CRUD, JWT rls & OpenAPI 3.1 + CLI serve-api', async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fb-m30-api-'));
     const dbFile = path.join(tmpDir, 'api.fdb');
     const db = new FirebirdBrowser('memory://m30-auto-api', { autoPersist: false });
@@ -503,7 +510,7 @@ describe('M30: Bitemporal History Tables, Event Sourcing & CQRS Projections, Aut
     }
   });
 
-  it('M30 Item 4: executes cross-DB ATTACH SQL joins (`createDatabaseFederation`) & scatter-gather sharded queries + rebalancing (`createShardedPool`)', async () => {
+  it.skipIf(!HAS_ST_WASM)('M30 Item 4: executes cross-DB ATTACH SQL joins (`createDatabaseFederation`) & scatter-gather sharded queries + rebalancing (`createShardedPool`)', async () => {
     const primaryDb = new FirebirdBrowser('memory://m30-fed-primary', { autoPersist: false });
     const analyticsDb = new FirebirdBrowser('memory://m30-fed-analytics', { autoPersist: false });
     const shard0 = new FirebirdBrowser('memory://m30-shard-0', { autoPersist: false });

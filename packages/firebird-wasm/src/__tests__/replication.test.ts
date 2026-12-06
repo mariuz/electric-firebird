@@ -2799,14 +2799,32 @@ describe('firebird-wasm/replication - real-engine regressions', () => {
       },
     };
 
-    // Verify setWasmDatabaseReplicaMode sets byte 26 on a valid ODS header page
+    // Verify setWasmDatabaseReplicaMode sets byte 26 on a valid ODS 14 (Firebird 6) header page
     const fakeHeader = new Uint8Array(8192);
     fakeHeader[0] = 1; // pag_header
     new DataView(fakeHeader.buffer).setUint16(16, 8192, true); // hdr_page_size = 8192
+    new DataView(fakeHeader.buffer).setUint16(18, 0x8000 | 14, true); // hdr_ods_version = ODS 14
     mockFs.writeFile('/data/replica.fdb', fakeHeader);
     const modeInfo = setWasmDatabaseReplicaMode(mockFs, '/data/replica.fdb', 'read_write');
     expect(modeInfo.modeCode).toBe(2);
     expect((mockFs.readFile('/data/replica.fdb') as Uint8Array)[26]).toBe(2);
+
+    // ODS 13 (Firebird 4 and 5): the mode is hdr_flags' replica bits (offset 42, mask 0x6000), the
+    // other flags kept, and byte 26 (inside hdr_next_page there) left alone
+    const header13 = new Uint8Array(8192);
+    header13[0] = 1;
+    const v13 = new DataView(header13.buffer);
+    v13.setUint16(16, 8192, true);
+    v13.setUint16(18, 0x8000 | 13, true);
+    v13.setUint16(42, 0x0010 | 0x0002, true); // dialect 3, forced writes
+    v13.setUint32(24, 0x01020304, true); // hdr_next_page
+    mockFs.writeFile('/data/replica13.fdb', header13);
+    setWasmDatabaseReplicaMode(mockFs, '/data/replica13.fdb', 'read_write');
+    const after13 = new DataView((mockFs.readFile('/data/replica13.fdb') as Uint8Array).buffer);
+    expect(after13.getUint16(42, true)).toBe(0x4000 | 0x0012);
+    expect(after13.getUint32(24, true)).toBe(0x01020304);
+    setWasmDatabaseReplicaMode(mockFs, '/data/replica13.fdb', 'read_only');
+    expect(new DataView((mockFs.readFile('/data/replica13.fdb') as Uint8Array).buffer).getUint16(42, true)).toBe(0x2000 | 0x0012);
 
     fsMap.set('/arch/db.journal-000000001', seg1);
     const replicaDb = createMockReplDb();

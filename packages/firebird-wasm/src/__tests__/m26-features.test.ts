@@ -36,6 +36,13 @@ import { usePresence as useVuePresence } from '../vue';
 import { createPresence as createSveltePresence } from '../svelte';
 import { createPresence as createSolidPresence } from '../solid';
 
+import { existsSync as wasmFileExists } from 'node:fs';
+import { resolve as resolveWasmPath } from 'node:path';
+
+// The engine's tests need the no-threads WASM build (packages/firebird-wasm/wasm/build.sh); without
+// it, as in CI's unit-test job, they are skipped, as in m18–m20.
+const HAS_ST_WASM = wasmFileExists(resolveWasmPath(__dirname, '../../dist/wasm/firebird-embedded-st.js'));
+
 function createLinkedBroadcastChannels(): [BroadcastChannelLike, BroadcastChannelLike] {
   const listenersA = new Set<(ev: { data: unknown }) => void>();
   const listenersB = new Set<(ev: { data: unknown }) => void>();
@@ -313,7 +320,7 @@ describe('M26 Item 1: Real-Time Collaborative Presence & Framework Hooks', () =>
 });
 
 describe('M26 Item 2: Tamper-Evident Cryptographic Audit Log & Merkle Chains', () => {
-  it('records signed mutations in FB_AUDIT_LOG$, computes Merkle roots, and detects tampering', async () => {
+  it.skipIf(!HAS_ST_WASM)('records signed mutations in FB_AUDIT_LOG$, computes Merkle roots, and detects tampering', async () => {
     const db = new FirebirdBrowser('memory://m26-audit');
     try {
       await db.execute(
@@ -371,7 +378,7 @@ describe('M26 Item 2: Tamper-Evident Cryptographic Audit Log & Merkle Chains', (
 });
 
 describe('M26 Item 3: Semantic Query Cache, MMR Reranking & RAG Context Packer', () => {
-  it('persists semantic cache entries in FB_SEMANTIC_CACHE$, serves cosine hits, and enforces TTL & maxEntries', async () => {
+  it.skipIf(!HAS_ST_WASM)('persists semantic cache entries in FB_SEMANTIC_CACHE$, serves cosine hits, and enforces TTL & maxEntries', async () => {
     const db = new FirebirdBrowser('memory://m26-semcache', { types: { binary: true } });
     try {
       let now = 1_000_000;
@@ -422,7 +429,7 @@ describe('M26 Item 3: Semantic Query Cache, MMR Reranking & RAG Context Packer',
     }
   });
 
-  it('applies diversityLambda MMR reranking in vectorSearch/hybridSearch and packs token-budgeted RAG context', async () => {
+  it.skipIf(!HAS_ST_WASM)('applies diversityLambda MMR reranking in vectorSearch/hybridSearch and packs token-budgeted RAG context', async () => {
     const db = new FirebirdBrowser('memory://m26-rag', { types: { binary: true } });
     try {
       await db.execute(
@@ -502,7 +509,7 @@ describe('M26 Item 3: Semantic Query Cache, MMR Reranking & RAG Context Packer',
 });
 
 describe('M26 Item 4: Deterministic PII Anonymizer, FK-Aware Seeder & CLI Subcommands', () => {
-  it('seeds multi-table foreign-key hierarchies in parent-first order and scrubs PII deterministically', async () => {
+  it.skipIf(!HAS_ST_WASM)('seeds multi-table foreign-key hierarchies in parent-first order and scrubs PII deterministically', async () => {
     const db1 = new FirebirdBrowser('memory://m26-seed-1');
     const db2 = new FirebirdBrowser('memory://m26-seed-2');
     const stageDb = new FirebirdBrowser('memory://m26-stage');
@@ -583,7 +590,7 @@ describe('M26 Item 4: Deterministic PII Anonymizer, FK-Aware Seeder & CLI Subcom
     }
   });
 
-  it('executes CLI seed, anonymize, and verify-audit subcommands end-to-end', async () => {
+  it.skipIf(!HAS_ST_WASM)('executes CLI seed, anonymize, and verify-audit subcommands end-to-end', async () => {
     const tmpDir = fs.mkdtempSync(path.join(process.cwd(), '.tmp-m26-cli-'));
     const dbPath = path.join(tmpDir, 'app.fdb');
 

@@ -44,6 +44,13 @@ import {
 } from '../browser';
 import { ensureTableFromElectricSchema, syncShapeToTable } from '../electric';
 
+import { existsSync as wasmFileExists } from 'node:fs';
+import { resolve as resolveWasmPath } from 'node:path';
+
+// The engine's tests need the no-threads WASM build (packages/firebird-wasm/wasm/build.sh); without
+// it, as in CI's unit-test job, they are skipped, as in m18–m20.
+const HAS_ST_WASM = wasmFileExists(resolveWasmPath(__dirname, '../../dist/wasm/firebird-embedded-st.js'));
+
 describe('M31: Electric Postgres Full Parity — CDN /v1/shape + SSE, subset__* & Auto-DDL, Subquery move-in/move-out, JSONB GIN, pg_trgm & Prisma Adapter', () => {
   it('enforces strict < 1,000-line source modularity across every non-test .ts file in src/', () => {
     const srcRoot = path.resolve(__dirname, '..');
@@ -67,7 +74,7 @@ describe('M31: Electric Postgres Full Parity — CDN /v1/shape + SSE, subset__* 
     expect(oversized).toEqual([]);
   });
 
-  it('M31 Item 1: serves CDN-cacheable immutable chunks, ETag 304 Not Modified, live_sse=true EventSource stream & DELETE /v1/shape handle rotation', async () => {
+  it.skipIf(!HAS_ST_WASM)('M31 Item 1: serves CDN-cacheable immutable chunks, ETag 304 Not Modified, live_sse=true EventSource stream & DELETE /v1/shape handle rotation', async () => {
     const db = new FirebirdBrowser('memory://m31-shape-cdn', { autoPersist: false });
     try {
       expect(WASM_SHAPE_CHANGES_TABLE).toBe('ELECTRIC_WASM_CHANGES$');
@@ -169,7 +176,7 @@ describe('M31: Electric Postgres Full Parity — CDN /v1/shape + SSE, subset__* 
     }
   });
 
-  it('M31 Item 2: hydrates on-demand subset__* snapshots (`GET` & `POST`), runs syncMode: "on-demand" + requestSubset, and auto-creates / migrates tables from electric-schema', async () => {
+  it.skipIf(!HAS_ST_WASM)('M31 Item 2: hydrates on-demand subset__* snapshots (`GET` & `POST`), runs syncMode: "on-demand" + requestSubset, and auto-creates / migrates tables from electric-schema', async () => {
     const sourceDb = new FirebirdBrowser('memory://m31-subset-src', { autoPersist: false });
     const clientDb = new FirebirdBrowser('memory://m31-subset-dst', { autoPersist: false });
     try {
@@ -297,7 +304,7 @@ describe('M31: Electric Postgres Full Parity — CDN /v1/shape + SSE, subset__* 
     }
   });
 
-  it('M31 Item 3: propagates relational subquery WHERE move-in / move-out changes and captures exact replica=full old_value diffs', async () => {
+  it.skipIf(!HAS_ST_WASM)('M31 Item 3: propagates relational subquery WHERE move-in / move-out changes and captures exact replica=full old_value diffs', async () => {
     const db = new FirebirdBrowser('memory://m31-subquery-moves', { autoPersist: false });
     try {
       await db.execute(
@@ -393,7 +400,7 @@ describe('M31: Electric Postgres Full Parity — CDN /v1/shape + SSE, subset__* 
     }
   });
 
-  it('M31 Item 4: evaluates JSONB SQL UDRs + inverted GIN index (`createJsonGinIndex`) and pg_trgm fuzzy trigram search (`createTrigramIndex`)', async () => {
+  it.skipIf(!HAS_ST_WASM)('M31 Item 4: evaluates JSONB SQL UDRs + inverted GIN index (`createJsonGinIndex`) and pg_trgm fuzzy trigram search (`createTrigramIndex`)', async () => {
     expect(DEFAULT_JSON_GIN_TABLE).toBe('FB_JSON_GIN$');
     expect(DEFAULT_TRIGRAM_INDEX_TABLE).toBe('FB_TRGM_INDEX$');
     expect(jsonExtractValue('{"plan":{"tier":"pro"}}', '$.plan.tier')).toBe('pro');
@@ -496,7 +503,7 @@ describe('M31: Electric Postgres Full Parity — CDN /v1/shape + SSE, subset__* 
     }
   });
 
-  it('M31 Item 5: executes Prisma Driver Adapter `$1..$n` queries & interactive transactions (`createFirebirdPrismaAdapter`) + monotonic UUIDv7 & ULID', async () => {
+  it.skipIf(!HAS_ST_WASM)('M31 Item 5: executes Prisma Driver Adapter `$1..$n` queries & interactive transactions (`createFirebirdPrismaAdapter`) + monotonic UUIDv7 & ULID', async () => {
     const u1 = uuidv7(1_700_000_000_000);
     const u2 = uuidv7(1_700_000_000_000);
     expect(u1).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);

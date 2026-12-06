@@ -39,6 +39,13 @@ import {
 } from '../browser';
 import { runCli, startCliReplicationServer } from '../cli';
 
+import { existsSync as wasmFileExists } from 'node:fs';
+import { resolve as resolveWasmPath } from 'node:path';
+
+// The engine's tests need the no-threads WASM build (packages/firebird-wasm/wasm/build.sh); without
+// it, as in CI's unit-test job, they are skipped, as in m18–m20.
+const HAS_ST_WASM = wasmFileExists(resolveWasmPath(__dirname, '../../dist/wasm/firebird-embedded-st.js'));
+
 function deterministicEmbed(text: string): number[] {
   const lower = text.toLowerCase();
   const sOpfs = (lower.match(/opfs|storage|vfs|page/g) ?? []).length;
@@ -83,7 +90,7 @@ describe('M27 Feature Suite', () => {
     expect(oversized).toEqual([]);
   });
 
-  it('serves guarded MCP JSON-RPC tools, resources, prompts, HTTP /mcp & CLI stdio with audit attestation', async () => {
+  it.skipIf(!HAS_ST_WASM)('serves guarded MCP JSON-RPC tools, resources, prompts, HTTP /mcp & CLI stdio with audit attestation', async () => {
     const db = new FirebirdBrowser('memory://m27_mcp', {
       threads: false,
       types: { binary: true },
@@ -247,7 +254,7 @@ describe('M27 Feature Suite', () => {
     }
   });
 
-  it('chunks Markdown/code with heading breadcrumbs & incrementally ingests RAG docs via SHA-256 diffing', async () => {
+  it.skipIf(!HAS_ST_WASM)('chunks Markdown/code with heading breadcrumbs & incrementally ingests RAG docs via SHA-256 diffing', async () => {
     // FIPS 180-4 test vectors for sha256HexSync
     expect(sha256HexSync('')).toBe(
       'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
@@ -366,7 +373,7 @@ describe('M27 Feature Suite', () => {
     }
   });
 
-  it('captures OpenTelemetry spans, propagates W3C traceparent, and serves Prometheus GET /metrics', async () => {
+  it.skipIf(!HAS_ST_WASM)('captures OpenTelemetry spans, propagates W3C traceparent, and serves Prometheus GET /metrics', async () => {
     const parentTp = '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01';
     const parsed = parseTraceparent(parentTp);
     expect(parsed).toEqual({
@@ -498,7 +505,7 @@ describe('M27 Feature Suite', () => {
     }
   });
 
-  it('creates, verifies, tampert-tests, and restores full + incremental .fbkp encrypted backups & CLI commands', async () => {
+  it.skipIf(!HAS_ST_WASM)('creates, verifies, tampert-tests, and restores full + incremental .fbkp encrypted backups & CLI commands', async () => {
     const db = new FirebirdBrowser('memory://m27_backup_src', { threads: false });
     const restoredDb = new FirebirdBrowser('memory://m27_backup_dst', { threads: false });
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fb-m27-fbkp-'));

@@ -272,8 +272,23 @@ export function setWasmDatabaseReplicaMode(
   }
 
   const copy = raw.slice();
-  // Ods::header_page::hdr_replica_mode is at byte offset 26 (static_assert in src/jrd/ods.h).
-  copy[26] = modeCode;
+  const out = new DataView(copy.buffer, copy.byteOffset, copy.byteLength);
+  // Where the mode lives depends on the on-disk structure. hdr_ods_version is at offset 18 in
+  // both layouts, with ODS_FIREBIRD_FLAG (0x8000) set; its low bits are the major version.
+  const odsMajor = view.getUint16(18, true) & 0x7fff;
+  if (odsMajor >= 14) {
+    // ODS 14 (Firebird 6): a byte of its own, Ods::header_page::hdr_replica_mode at offset 26
+    // (static_assert in src/jrd/ods.h).
+    copy[26] = modeCode;
+  } else if (odsMajor === 13) {
+    // ODS 13 (Firebird 4 and 5): two bits of hdr_flags (offset 42), hdr_replica_mask 0x6000 –
+    // hdr_replica_read_only 0x2000, hdr_replica_read_write 0x4000. Byte 26 there is inside
+    // hdr_next_page, and writing the mode to it made the database unattachable.
+    const flags = out.getUint16(42, true);
+    out.setUint16(42, (flags & ~0x6000) | (modeCode << 13), true);
+  } else {
+    throw new Error(`Firebird ODS ${odsMajor} at "${dbPath}" has no replica mode (it came with ODS 13, Firebird 4).`);
+  }
   fs.writeFile(dbPath, copy);
   return { dbPath, mode: modeName, modeCode };
 }

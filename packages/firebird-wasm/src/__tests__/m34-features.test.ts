@@ -50,6 +50,13 @@ import {
 } from '../typeorm';
 import { runCli } from '../cli';
 
+import { existsSync as wasmFileExists } from 'node:fs';
+import { resolve as resolveWasmPath } from 'node:path';
+
+// The engine's tests need the no-threads WASM build (packages/firebird-wasm/wasm/build.sh); without
+// it, as in CI's unit-test job, they are skipped, as in m18–m20.
+const HAS_ST_WASM = wasmFileExists(resolveWasmPath(__dirname, '../../dist/wasm/firebird-embedded-st.js'));
+
 const textEnc = new TextEncoder();
 const textDec = new TextDecoder();
 
@@ -112,7 +119,7 @@ describe('M34: Apache Iceberg v2, pgwire LISTEN/NOTIFY + pgoutput, ltree & Range
     expect(violations).toEqual([]);
   });
 
-  it('M34 Item 1: manages Apache Iceberg v2 snapshots, time-travel, partition overwrite, column-ID schema evolution & CLI `export-iceberg`', async () => {
+  it.skipIf(!HAS_ST_WASM)('M34 Item 1: manages Apache Iceberg v2 snapshots, time-travel, partition overwrite, column-ID schema evolution & CLI `export-iceberg`', async () => {
     const db = await openDatabase('memory://m34_iceberg');
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fb-iceberg-'));
     try {
@@ -189,7 +196,7 @@ describe('M34: Apache Iceberg v2, pgwire LISTEN/NOTIFY + pgoutput, ltree & Range
     }
   });
 
-  it('M34 Item 2: pushes real-time `pgwire` `LISTEN` / `NOTIFY` frames & streams `START_REPLICATION ... LOGICAL pgoutput`', async () => {
+  it.skipIf(!HAS_ST_WASM)('M34 Item 2: pushes real-time `pgwire` `LISTEN` / `NOTIFY` frames & streams `START_REPLICATION ... LOGICAL pgoutput`', async () => {
     const db = await openDatabase('memory://m34_pgrepl');
     try {
       await db.exec('CREATE TABLE ITEMS (ID INTEGER NOT NULL PRIMARY KEY, NAME VARCHAR(64) NOT NULL)');
@@ -252,7 +259,7 @@ describe('M34: Apache Iceberg v2, pgwire LISTEN/NOTIFY + pgoutput, ltree & Range
     }
   });
 
-  it('M34 Item 3: queries hierarchical `ltree` indexes + SQL UDRs and enforces PSQL range exclusion constraints', async () => {
+  it.skipIf(!HAS_ST_WASM)('M34 Item 3: queries hierarchical `ltree` indexes + SQL UDRs and enforces PSQL range exclusion constraints', async () => {
     const db = await openDatabase('memory://m34_ltree');
     try {
       await db.exec(`
@@ -326,7 +333,7 @@ describe('M34: Apache Iceberg v2, pgwire LISTEN/NOTIFY + pgoutput, ltree & Range
     }
   });
 
-  it('M34 Item 4: executes exact HMAC blind-index & trigram Bloom substring searches over AES-256-GCM E2EE columns with KEK/DEK wrapping', async () => {
+  it.skipIf(!HAS_ST_WASM)('M34 Item 4: executes exact HMAC blind-index & trigram Bloom substring searches over AES-256-GCM E2EE columns with KEK/DEK wrapping', async () => {
     const db = await openDatabase('memory://m34_blind_e2ee');
     try {
       await db.exec(`
@@ -392,7 +399,7 @@ describe('M34: Apache Iceberg v2, pgwire LISTEN/NOTIFY + pgoutput, ltree & Range
     }
   });
 
-  it('M34 Item 5: manages bounded `createConnectionPool` leases & executes TypeORM `QueryRunner` transactions (`createFirebirdTypeOrmDriver`)', async () => {
+  it.skipIf(!HAS_ST_WASM)('M34 Item 5: manages bounded `createConnectionPool` leases & executes TypeORM `QueryRunner` transactions (`createFirebirdTypeOrmDriver`)', async () => {
     let connSeq = 0;
     const pool = await createConnectionPool(
       () => openDatabase(`memory://m34_pool_${++connSeq}`),

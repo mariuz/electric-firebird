@@ -48,6 +48,13 @@ import {
 } from '../distributed-tx';
 import { runCli } from '../cli';
 
+import { existsSync as wasmFileExists } from 'node:fs';
+import { resolve as resolveWasmPath } from 'node:path';
+
+// The engine's tests need the no-threads WASM build (packages/firebird-wasm/wasm/build.sh); without
+// it, as in CI's unit-test job, they are skipped, as in m18–m20.
+const HAS_ST_WASM = wasmFileExists(resolveWasmPath(__dirname, '../../dist/wasm/firebird-embedded-st.js'));
+
 const textEnc = new TextEncoder();
 const textDec = new TextDecoder();
 
@@ -109,7 +116,7 @@ describe('M33: Collaborative RGA/OR-Map CRDTs, Apache Parquet PAR1, pgwire COPY 
     expect(violations).toEqual([]);
   });
 
-  it('M33 Item 1: converges concurrent RGA rich-text & OR-Map JSON edits, preserves relative cursors & persists FB_CRDT_DOCS$', async () => {
+  it.skipIf(!HAS_ST_WASM)('M33 Item 1: converges concurrent RGA rich-text & OR-Map JSON edits, preserves relative cursors & persists FB_CRDT_DOCS$', async () => {
     const db = await openDatabase('memory://m33_crdt');
     try {
       const peerA = await createCollaborativeDoc(db, { docId: 'doc-design', peerId: 'alice' });
@@ -183,7 +190,7 @@ describe('M33: Collaborative RGA/OR-Map CRDTs, Apache Parquet PAR1, pgwire COPY 
     }
   });
 
-  it('M33 Item 2: writes & reads GZIP Apache Parquet (`PAR1`) with dictionary encoding, row-group min/max pushdown, virtual table & CLI', async () => {
+  it.skipIf(!HAS_ST_WASM)('M33 Item 2: writes & reads GZIP Apache Parquet (`PAR1`) with dictionary encoding, row-group min/max pushdown, virtual table & CLI', async () => {
     const rows = Array.from({ length: 12 }, (_, i) => ({
       ID: i + 1,
       REGION: i < 6 ? 'EU' : 'APAC',
@@ -255,7 +262,7 @@ describe('M33: Collaborative RGA/OR-Map CRDTs, Apache Parquet PAR1, pgwire COPY 
     }
   });
 
-  it('M33 Item 3: streams PostgreSQL `pgwire` v3 `COPY FROM STDIN` / `COPY TO STDOUT` (CSV & binary `PGCOPY`) and queries `pg_catalog`', async () => {
+  it.skipIf(!HAS_ST_WASM)('M33 Item 3: streams PostgreSQL `pgwire` v3 `COPY FROM STDIN` / `COPY TO STDOUT` (CSV & binary `PGCOPY`) and queries `pg_catalog`', async () => {
     // Round-trip `PGCOPY\n\xff\r\n\0` binary tuple codec
     const binBytes = encodePgCopyBinaryTuples([
       [1, 'alpha'],
@@ -325,7 +332,7 @@ describe('M33: Collaborative RGA/OR-Map CRDTs, Apache Parquet PAR1, pgwire COPY 
     }
   });
 
-  it('M33 Item 4: enforces declarative SQL Row-Level Security (`FB_RLS_POLICIES$`) on both PSQL `BEFORE` writes and rewritten `SELECT` queries', async () => {
+  it.skipIf(!HAS_ST_WASM)('M33 Item 4: enforces declarative SQL Row-Level Security (`FB_RLS_POLICIES$`) on both PSQL `BEFORE` writes and rewritten `SELECT` queries', async () => {
     const db = await openDatabase('memory://m33_rls');
     try {
       await db.exec(`
@@ -374,7 +381,7 @@ describe('M33: Collaborative RGA/OR-Map CRDTs, Apache Parquet PAR1, pgwire COPY 
     }
   });
 
-  it('M33 Item 5: executes atomic cross-DB Two-Phase Commit (`2PC`), recovers in-doubt transactions & runs compensating Sagas', async () => {
+  it.skipIf(!HAS_ST_WASM)('M33 Item 5: executes atomic cross-DB Two-Phase Commit (`2PC`), recovers in-doubt transactions & runs compensating Sagas', async () => {
     const coordDb = await openDatabase('memory://m33_coord');
     const shardA = await openDatabase('memory://m33_shard_a');
     const shardB = await openDatabase('memory://m33_shard_b');
