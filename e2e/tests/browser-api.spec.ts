@@ -4296,4 +4296,52 @@ test.describe('FirebirdBrowser', () => {
     expect(result.hasFlight).toBe(true);
     expect(result.hasMikro).toBe(true);
   });
+
+  test('M37: Merkle bucket trees, Roaring Bitmaps, Feistel FPE, HALFVEC/Matryoshka & SQL/MED FDW + Knex in browser bundle', async ({
+    page,
+  }) => {
+    const result = await page.evaluate(async () => {
+      const w = window as any;
+      const t1 = w.FB.buildBucketMerkleTree([
+        { pk: '1', row: { ID: 1, V: 'a' } },
+        { pk: '2', row: { ID: 2, V: 'b' } },
+      ]);
+      const t2 = w.FB.buildBucketMerkleTree([
+        { pk: '1', row: { ID: 1, V: 'a' } },
+        { pk: '2', row: { ID: 2, V: 'changed' } },
+      ]);
+      const diff = w.FB.diffMerkleTrees(t2, t1);
+
+      const rb = w.FB.createRoaringBitmap();
+      rb.addRange(10, 1010);
+
+      const tok = w.FB.fpeTokenize('4111-2222', 'k1', 'cards');
+      const detok = w.FB.fpeDetokenize(tok, 'k1', 'cards');
+
+      const hv = w.FB.encodeHalfVec([1.5, -2.5]);
+      const decoded = Array.from(w.FB.decodeHalfVec(hv));
+
+      return {
+        upsertKeys: diff.upsertKeys,
+        rbCard: rb.cardinality(),
+        rbRuns: rb.containerStats().runChunks,
+        detok,
+        hvBytes: hv.byteLength,
+        decoded,
+        hasDiskAnn: typeof w.FB.createDiskAnnIndex === 'function',
+        hasFdw: typeof w.FB.createForeignDataWrapper === 'function',
+        hasKnex: typeof w.FB.createFirebirdKnexClient === 'function',
+      };
+    });
+
+    expect(result.upsertKeys).toEqual(['2']);
+    expect(result.rbCard).toBe(1000);
+    expect(result.rbRuns).toBe(1);
+    expect(result.detok).toBe('4111-2222');
+    expect(result.hvBytes).toBe(4);
+    expect(result.decoded).toEqual([1.5, -2.5]);
+    expect(result.hasDiskAnn).toBe(true);
+    expect(result.hasFdw).toBe(true);
+    expect(result.hasKnex).toBe(true);
+  });
 });

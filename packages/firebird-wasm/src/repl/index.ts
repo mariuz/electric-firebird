@@ -39,7 +39,9 @@ import type {
   PersistedCrdtDocSummary,
   PersistedDatabaseBranch,
   PersistedDeltaTableSummary,
+  PersistedForeignTableInfo,
   PersistedIcebergTableSummary,
+  PersistedMaskingPolicyInfo,
   PersistedPartitionInfo,
   PersistedSketchSummary,
   PropertyGraphSummary,
@@ -125,6 +127,10 @@ import {
   getReplMcpTools,
   runReplBusyDiagnostic,
 } from './repl-presence-audit';
+import {
+  fetchReplForeignTables,
+  fetchReplMaskingPolicies,
+} from './repl-m37-sections';
 
 const NO_DB_MSG = 'No database: set the element’s db property first';
 
@@ -175,6 +181,8 @@ export function defineFirebirdRepl(
     private lastSketches: PersistedSketchSummary[] = [];
     private lastDeltaTables: PersistedDeltaTableSummary[] = [];
     private lastPartitions: PersistedPartitionInfo[] = [];
+    private lastForeignTables: PersistedForeignTableInfo[] = [];
+    private lastMaskingPolicies: PersistedMaskingPolicyInfo[] = [];
     private lastSchemaDiff: SchemaSyncResult | null = null;
     private schemaDiffDraft = '';
     private lastMigrations: AppliedMigration[] = [];
@@ -366,7 +374,7 @@ export function defineFirebirdRepl(
     }
 
     private async loadSchemaTabData(options?: IntrospectOptions): Promise<SchemaIntrospection> {
-      const [schema, mvs, searchIdxs, spatialIdxs, tsPolicies, tmpTables, evProjs, ginIdxs, trgmIdxs, ivmViews, ageGraphs, rlsPols, crdtDocs, icTables, ltIdxs, cowBranches, olapSketches, dlTables, partInfos] =
+      const [schema, mvs, searchIdxs, spatialIdxs, tsPolicies, tmpTables, evProjs, ginIdxs, trgmIdxs, ivmViews, ageGraphs, rlsPols, crdtDocs, icTables, ltIdxs, cowBranches, olapSketches, dlTables, partInfos, fdwTables, maskPols] =
         await Promise.all([
           fetchReplSchema(this.db!, options),
           fetchReplMaterializedViews(this.db!),
@@ -387,6 +395,8 @@ export function defineFirebirdRepl(
           fetchReplSketches(this.db!),
           fetchReplDeltaTables(this.db!),
           fetchReplPartitions(this.db!),
+          fetchReplForeignTables(this.db!),
+          fetchReplMaskingPolicies(this.db!),
         ]);
       this.lastSchema = schema;
       this.lastMatViews = mvs;
@@ -407,6 +417,8 @@ export function defineFirebirdRepl(
       this.lastSketches = olapSketches;
       this.lastDeltaTables = dlTables;
       this.lastPartitions = partInfos;
+      this.lastForeignTables = fdwTables;
+      this.lastMaskingPolicies = maskPols;
       return schema;
     }
 
@@ -471,6 +483,8 @@ export function defineFirebirdRepl(
         lastSketches: this.lastSketches,
         lastDeltaTables: this.lastDeltaTables,
         lastPartitions: this.lastPartitions,
+        lastForeignTables: this.lastForeignTables,
+        lastMaskingPolicies: this.lastMaskingPolicies,
         lastSchemaDiff: this.lastSchemaDiff,
         schemaDiffDraft: this.schemaDiffDraft,
         lastMigrations: this.lastMigrations,
@@ -870,6 +884,20 @@ export function defineFirebirdRepl(
       this.lastPartitions = await fetchReplPartitions(this.db);
       if (this.isInspectorOpen && this.activeTab === 'schema') this.renderInspector();
       return this.lastPartitions;
+    }
+
+    async foreignTables(): Promise<PersistedForeignTableInfo[]> {
+      if (!this.db) return [];
+      this.lastForeignTables = await fetchReplForeignTables(this.db);
+      if (this.isInspectorOpen && this.activeTab === 'schema') this.renderInspector();
+      return this.lastForeignTables;
+    }
+
+    async maskingPolicies(): Promise<PersistedMaskingPolicyInfo[]> {
+      if (!this.db) return [];
+      this.lastMaskingPolicies = await fetchReplMaskingPolicies(this.db);
+      if (this.isInspectorOpen && this.activeTab === 'schema') this.renderInspector();
+      return this.lastMaskingPolicies;
     }
 
     async previewSchemaDiff(desiredSource: DeclarativeSchemaInput): Promise<SchemaSyncResult | null> {

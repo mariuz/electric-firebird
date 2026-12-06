@@ -2247,6 +2247,32 @@ Next-horizon improvements across **Replication**, **Speed & Performance**, **Int
 
 ---
 
+### M37 — PowerSync-Style Parameterized Sync Buckets & Merkle Anti-Entropy, `pg_roaringbitmap` + DuckDB `ASOF JOIN`, Dynamic Data Masking & Differential Privacy (`FB_PRIVACY_BUDGET$`), `HALFVEC` (`float16`) / Matryoshka + Filtered `DiskANN` (`Vamana`) & SQL/MED Foreign Data Wrappers (`FDW`) + `Knex.js` Dialect
+
+- [x] **1. PowerSync-Style Parameterized Sync Buckets & Merkle Tree Anti-Entropy Reconciliation (`createSyncBucketEngine`, `FB_SYNC_BUCKETS$`).**
+      Add parameterized per-tenant/per-project sync buckets (`defineSyncBucket`), `O(1)` root-checksum verification, and `O(k log N)` Merkle
+      hash-tree key-range reconciliation (`buildBucketMerkleTree`, `diffMerkleTrees`) persisted in `FB_SYNC_BUCKETS$` so clients recovering
+      from WAL compaction or partial cache eviction transfer only divergent rows instead of full snapshots.
+- [x] **2. `pg_roaringbitmap` Compressed 32-bit Bitmaps & DuckDB-Style `ASOF JOIN` / `POSITIONAL JOIN` (`createRoaringBitmapStore`, `FB_ROARING_BITMAPS$`).**
+      Ship hybrid 16-bit chunk Roaring Bitmaps (`ArrayContainer`, `BitmapContainer`, and RLE `RunContainer`) with `and`/`or`/`xor`/`andNot`,
+      `jaccardSimilarity`, SQL UDRs (`RB_AND_CARDINALITY`, `RB_OR_CARDINALITY`, `RB_CONTAINS`), and `FB_ROARING_BITMAPS$` persistence, paired
+      with `executeAsofJoin` & `executePositionalJoin` for time-series and aligned-frame joins.
+- [x] **3. `postgresql_anonymizer` Dynamic Data Masking, Format-Preserving Tokenization & Differential Privacy (`createDataPrivacyEngine`, `FB_MASKING_POLICIES$`, `FB_PRIVACY_BUDGET$`).**
+      Add role-aware query-time Dynamic Data Masking (`partial`, `email`, `redact`, deterministic format-preserving tokenization `fpeTokenize` /
+      `fpeDetokenize`) in `FB_MASKING_POLICIES$` without mutating base rows, plus an $(\varepsilon, \delta)$-Differential Privacy aggregate
+      engine (`dpCount`, `dpSum`, `dpAvg`, `dpHistogram`) guarded by a durable `FB_PRIVACY_BUDGET$` accountant.
+- [x] **4. `pgvector` `HALFVEC` (`float16`), Matryoshka (`MRL`) Funnel Search & Filtered `DiskANN` (`Vamana`) Graph Index (`firebird-wasm/vector`, `FB_DISKANN_INDEX$`).**
+      Add IEEE-754 16-bit `HALFVEC` codecs (`encodeHalfVec`, `decodeHalfVec`, `halfVecCosineDistance`), two-pass Matryoshka (`MRL`) prefix-slice
+      funnel search (`createMatryoshkaIndex`), and a `Vamana` ($\alpha$-RNG robust-pruned) Filtered-DiskANN graph index (`createDiskAnnIndex`,
+      `FB_DISKANN_INDEX$`) with label-aware edges for high-recall filtered ANN queries.
+- [x] **5. SQL/MED Foreign Data Wrappers (`CREATE SERVER` / `CREATE FOREIGN TABLE`, `FB_FDW_TABLES$`) + `Knex.js` Dialect (`firebird-wasm/knex`), `<firebird-repl>` FDW/Masking Inspector & Scenario 31.**
+      Add declarative Foreign Data Wrappers (`createForeignDataWrapper`, `FB_FDW_SERVERS$`, `FB_FDW_TABLES$`) over REST JSON, CSV/NDJSON,
+      Parquet, Iceberg, and Delta Lake sources with `WHERE` predicate & projection pushdown, ship `createFirebirdKnexClient` (`firebird-wasm/knex`),
+      surface `<firebird-repl>` `repl.foreignTables()` & `repl.maskingPolicies()` inspectors, add Simulator **Scenario 31**
+      (`merklebucket-roaring-dpmask-diskann-fdw`), and keep every non-test `.ts` file strictly `< 1,000` lines.
+
+---
+
 ## 5. Test coverage added alongside this review
 
 `src/browser/` was excluded from Jest and had no browser tests.  It now has 73

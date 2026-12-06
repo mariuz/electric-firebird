@@ -975,6 +975,12 @@ function getSetupCodeSnippet() {
     `  createAgentMemoryStore,`,
     `  createArrowFlightServer,`,
     `  createFirebirdMikroOrmDriver,`,
+    `  createSyncBucketEngine,`,
+    `  createRoaringBitmap,`,
+    `  createDataPrivacyEngine,`,
+    `  createDiskAnnIndex,`,
+    `  createForeignDataWrapper,`,
+    `  createFirebirdKnexClient,`,
     `  createTenantReplicationSlice,`,
     `  createOptimisticMutationStore,`,
     `  createUndoRedoManager,`,
@@ -2810,6 +2816,39 @@ for (const btn of document.querySelectorAll('.scenario-card')) {
       activeCodeTab = 'setup';
       logEvent(
         `Scenario 30 (<code>createAtomicMultiShapeSync</code> + <code>createDeltaLakeTable</code> / <code>rewriteAnalyticalSql</code> + <code>createPartitionManager</code> + <code>createAgentMemoryStore</code> + <code>createArrowFlightServer</code> + <code>createFirebirdMikroOrmDriver</code>): Committed FK-ordered multi-shape barriers in <code>FB_SHAPE_BARRIERS$</code> (${res.primaryToReplica.appliedCount} synced), checkpointed <code>_delta_log</code> in <code>FB_DELTA_TABLES$</code> + <code>PIVOT</code>/<code>QUALIFY</code>, pruned range partitions in <code>FB_PARTITIONS$</code>, recalled bi-temporal facts in <code>FB_AGENT_MEMORY$</code>, and streamed Arrow Flight <code>DoGet</code>/<code>DoPut</code> + MikroORM <code>UnitOfWork</code>!`,
+        true,
+      );
+      await renderAll();
+    } else if (kind === 'merklebucket-roaring-dpmask-diskann-fdw') {
+      if (tenantFilterSelect.value !== 'acme' || colFilterSelect.value !== 'all') {
+        tenantFilterSelect.value = 'acme';
+        colFilterSelect.value = 'all';
+        await initSimulator();
+      }
+      const m37Ids = [nextTaskId++, nextTaskId++];
+      for (const id of m37Ids) {
+        await primaryDb.execute(
+          'INSERT INTO TASKS (ID, TENANT_ID, TITLE, PRIORITY, STOCK, TAGS, DONE, SECRET_HASH) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [
+            id,
+            'acme',
+            `MerkleBucket Roaring DPMask DiskANN FDW Task #${id}`,
+            'CRITICAL',
+            220 + id,
+            'sync-buckets,roaring-asof,dp-masking-fpe,halfvec-diskann,sqlmed-fdw',
+            0,
+            `merkle:rb32:fpe:vamana:fdw_${id}`,
+          ],
+        );
+      }
+
+      simChangelogSeq++;
+      simEnginePubState.sequenceValue = m37Ids[m37Ids.length - 1];
+      const res = await replicator.sync();
+
+      activeCodeTab = 'setup';
+      logEvent(
+        `Scenario 31 (<code>createSyncBucketEngine</code> + <code>createRoaringBitmap</code> / <code>executeAsofJoin</code> + <code>createDataPrivacyEngine</code> + <code>createDiskAnnIndex</code> + <code>createForeignDataWrapper</code> + <code>createFirebirdKnexClient</code>): Reconciled <code>O(k log N)</code> Merkle sync buckets in <code>FB_SYNC_BUCKETS$</code> (${res.primaryToReplica.appliedCount} synced), intersected hybrid <code>RB32</code> Roaring Bitmaps in <code>FB_ROARING_BITMAPS$</code> + <code>ASOF JOIN</code>, enforced FPE masking in <code>FB_MASKING_POLICIES$</code> + DP <code>FB_PRIVACY_BUDGET$</code>, searched <code>Vamana</code> <code>FB_DISKANN_INDEX$</code>, and pushed down SQL/MED <code>FB_FDW_TABLES$</code> + Knex!`,
         true,
       );
       await renderAll();

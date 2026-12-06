@@ -1082,6 +1082,60 @@ test.describe('<firebird-repl>', () => {
     expect(outcome.inspectorText).toContain('Declarative Table Partitions (FB_PARTITIONS$)');
   });
 
+  test('M37: <firebird-repl> foreignTables() and maskingPolicies() inspect FB_FDW_TABLES$ and FB_MASKING_POLICIES$', async ({
+    page,
+  }) => {
+    await page.goto('/no-isolation/browser-harness-frameworks-st');
+    await page.waitForFunction(() => Boolean((window as any).FB && (window as any).Frameworks));
+    const outcome = await page.evaluate(async () => {
+      const w = window as any;
+      w.Frameworks.FBRepl.defineFirebirdRepl('firebird-repl-m37');
+      const db = new w.FB.FirebirdBrowser('memory://repl-m37');
+      await db.exec('CREATE TABLE USERS_PII (ID INT NOT NULL PRIMARY KEY, EMAIL VARCHAR(80))');
+
+      const repl = document.createElement('firebird-repl-m37') as any;
+      repl.db = db;
+      document.getElementById('app')!.replaceChildren(repl);
+
+      const emptyFdw = await repl.foreignTables();
+      const emptyMp = await repl.maskingPolicies();
+
+      const fdw = await w.FB.createForeignDataWrapper(db);
+      await fdw.executeDdl("CREATE SERVER api_srv FOREIGN DATA WRAPPER rest_fdw OPTIONS (base_url 'http://local')");
+      await fdw.executeDdl("CREATE FOREIGN TABLE EXT_EVENTS (ID INTEGER, KIND VARCHAR(32)) SERVER api_srv OPTIONS (endpoint '/events')");
+
+      const priv = await w.FB.createDataPrivacyEngine(db);
+      await priv.addMaskingPolicy({
+        name: 'mask_user_email',
+        table: 'USERS_PII',
+        column: 'EMAIL',
+        strategy: 'email',
+        exemptRoles: ['admin'],
+      });
+
+      await repl.toggleInspector('schema');
+      const activeFdw = await repl.foreignTables();
+      const activeMp = await repl.maskingPolicies();
+      const inspectorText = repl.shadowRoot?.querySelector('.inspector-body')?.textContent ?? '';
+
+      await db.close();
+      return {
+        emptyFdwLen: emptyFdw.length,
+        emptyMpLen: emptyMp.length,
+        fdwName: activeFdw[0]?.tableName ?? '',
+        mpName: activeMp[0]?.name ?? '',
+        inspectorText,
+      };
+    });
+
+    expect(outcome.emptyFdwLen).toBe(0);
+    expect(outcome.emptyMpLen).toBe(0);
+    expect(outcome.fdwName).toBe('EXT_EVENTS');
+    expect(outcome.mpName).toBe('mask_user_email');
+    expect(outcome.inspectorText).toContain('SQL/MED Foreign Tables (FB_FDW_TABLES$)');
+    expect(outcome.inspectorText).toContain('Dynamic Data Masking Policies (FB_MASKING_POLICIES$)');
+  });
+
   test('takes a db property set before it was defined, and reports runs', async ({ page }) => {
     await page.goto('/no-isolation/browser-harness-frameworks-st');
     await page.waitForFunction(() => Boolean((window as any).FB && (window as any).Frameworks));

@@ -594,4 +594,31 @@ test.describe('Replication Simulator v2 (replication.html)', () => {
     await expect(page.locator('#event-feed')).toContainText('FB_PARTITIONS$');
     await expect(page.locator('#event-feed')).toContainText('FB_AGENT_MEMORY$');
   });
+
+  test('Scenario 31: PowerSync Merkle Sync Buckets + Roaring Bitmaps & ASOF JOIN, Dynamic Masking / DP, HALFVEC/DiskANN & SQL/MED FDW', async ({
+    page,
+  }) => {
+    await openReplicationSim(page);
+
+    await page
+      .locator('.scenario-card[data-scenario="merklebucket-roaring-dpmask-diskann-fdw"]')
+      .click();
+
+    await expect(page.locator('#primary-rows')).toContainText(
+      'MerkleBucket Roaring DPMask DiskANN FDW Task #4',
+    );
+    await expect(page.locator('#replica-rows')).toContainText(
+      'MerkleBucket Roaring DPMask DiskANN FDW Task #5',
+    );
+    await expect(page.locator('#code-inspector')).toContainText('createSyncBucketEngine');
+    await expect(page.locator('#code-inspector')).toContainText('createRoaringBitmap');
+    await expect(page.locator('#code-inspector')).toContainText('createDataPrivacyEngine');
+    await expect(page.locator('#code-inspector')).toContainText('createDiskAnnIndex');
+    await expect(page.locator('#code-inspector')).toContainText('createForeignDataWrapper');
+    await expect(page.locator('#event-feed')).toContainText('Scenario 31');
+    await expect(page.locator('#event-feed')).toContainText('FB_SYNC_BUCKETS$');
+    await expect(page.locator('#event-feed')).toContainText('FB_ROARING_BITMAPS$');
+    await expect(page.locator('#event-feed')).toContainText('FB_MASKING_POLICIES$');
+    await expect(page.locator('#event-feed')).toContainText('FB_FDW_TABLES$');
+  });
 });

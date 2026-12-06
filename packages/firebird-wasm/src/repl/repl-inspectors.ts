@@ -24,6 +24,7 @@ import {
   appendPresenceAndAuditSections,
   appendSpatialAndTimeSeriesSections,
 } from './repl-presence-audit';
+import { appendM37ReplSections } from './repl-m37-sections';
 import {
   fetchReplArrowInspector,
   fetchReplMaterializedViews,
@@ -62,7 +63,9 @@ import type {
   PersistedCrdtDocSummary,
   PersistedDatabaseBranch,
   PersistedDeltaTableSummary,
+  PersistedForeignTableInfo,
   PersistedIcebergTableSummary,
+  PersistedMaskingPolicyInfo,
   PersistedPartitionInfo,
   PersistedSketchSummary,
   PropertyGraphSummary,
@@ -101,6 +104,8 @@ export interface ReplInspectorRenderContext {
   readonly lastSketches?: readonly PersistedSketchSummary[];
   readonly lastDeltaTables?: readonly PersistedDeltaTableSummary[];
   readonly lastPartitions?: readonly PersistedPartitionInfo[];
+  readonly lastForeignTables?: readonly PersistedForeignTableInfo[];
+  readonly lastMaskingPolicies?: readonly PersistedMaskingPolicyInfo[];
   readonly lastSchemaDiff?: SchemaSyncResult | null;
   readonly schemaDiffDraft?: string;
   readonly lastMigrations: AppliedMigration[];
@@ -747,6 +752,10 @@ export function renderReplInspector(ctx: ReplInspectorRenderContext): void {
         sketches: ctx.lastSketches,
         deltaTables: ctx.lastDeltaTables,
         partitions: ctx.lastPartitions,
+      });
+      appendM37ReplSections(panel, {
+        foreignTables: ctx.lastForeignTables,
+        maskingPolicies: ctx.lastMaskingPolicies,
       });
 
       if (ctx.onPreviewSchemaDiff || ctx.lastSchemaDiff) {

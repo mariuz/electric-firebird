@@ -49,6 +49,8 @@ import type { PersistedDatabaseBranch } from '../cow-branch';
 import type { PersistedSketchSummary } from '../olap-sketches';
 import type { PersistedDeltaTableSummary } from '../delta-lake';
 import type { PersistedPartitionInfo } from '../partition-manager';
+import type { PersistedForeignTableInfo } from '../foreign-data-wrapper';
+import type { PersistedMaskingPolicyInfo } from '../data-privacy';
 
 export type {
   WorkloadAdvisorReport,
@@ -68,6 +70,8 @@ export type {
   PersistedSketchSummary,
   PersistedDeltaTableSummary,
   PersistedPartitionInfo,
+  PersistedForeignTableInfo,
+  PersistedMaskingPolicyInfo,
 };
 
 /** Persisted 2D Spatial R-Tree index summary (`FB_SPATIAL_INDEX$`) displayed in `<firebird-repl>` (`M29 Item 5`). */
@@ -282,6 +286,8 @@ export interface FirebirdReplElement extends HTMLElement {
   sketches(): Promise<PersistedSketchSummary[]>;
   deltaTables(): Promise<PersistedDeltaTableSummary[]>;
   partitions(): Promise<PersistedPartitionInfo[]>;
+  foreignTables(): Promise<PersistedForeignTableInfo[]>;
+  maskingPolicies(): Promise<PersistedMaskingPolicyInfo[]>;
   previewSchemaDiff(desiredSource: DeclarativeSchemaInput): Promise<SchemaSyncResult | null>;
   applySchemaPush(
     desiredSource: DeclarativeSchemaInput,

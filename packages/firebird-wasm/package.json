@@ -98,6 +98,10 @@
       "types": "./dist/mikro-orm/index.d.ts",
       "default": "./dist/mikro-orm/index.js"
     },
+    "./knex": {
+      "types": "./dist/knex/index.d.ts",
+      "default": "./dist/knex/index.js"
+    },
     "./vector": {
       "types": "./dist/vector/index.d.ts",
       "default": "./dist/vector/index.js"
