@@ -407,14 +407,16 @@ jobs:
       - name: Checkout tagged commit
         uses: actions/checkout@v4
 
-      - name: Set up Node.js 22
+      - name: Set up Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
           cache: 'npm'
 
       - name: Upgrade npm for Trusted Publishing OIDC (>= 11.5.1)
-        run: npm install -g npm@latest
+        run: |
+          npm install -g npm@latest
+          npm --version
 
       - name: Verify tag matches package.json & check registry state
         id: check_version
@@ -484,8 +486,25 @@ jobs:
           npm run check:bundle -w packages/firebird-wasm
           node packages/firebird-wasm/scripts/check-publish.mjs
 
-      - name: Publish firebird-wasm to npm via OIDC Trusted Publishing
+      - name: Inspect OIDC claims & publish firebird-wasm to npm via Trusted Publishing
         if: steps.check_version.outputs.already_published != 'true'
         working-directory: packages/firebird-wasm
-        run: npm publish --access public --provenance --tag "${{ steps.check_version.outputs.dist_tag }}"
+        run: |
+          node -e '
+            (async () => {
+              const u = process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
+              const t = process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
+              if (!u || !t) { console.log("OIDC env vars missing!"); return; }
+              const url = new URL(u);
+              url.searchParams.append("audience", "npm:registry.npmjs.org");
+              const r = await fetch(url.href, {
+                headers: { Authorization: "Bearer " + t, Accept: "application/json" }
+              });
+              const j = await r.json();
+              const payload = JSON.parse(Buffer.from(j.value.split(".")[1], "base64url").toString("utf8"));
+              const { repository, repository_owner, workflow_ref, job_workflow_ref, ref, ref_type, event_name, environment, aud, sub } = payload;
+              console.log("OIDC Claims:", JSON.stringify({ repository, repository_owner, workflow_ref, job_workflow_ref, ref, ref_type, event_name, environment, aud, sub }, null, 2));
+            })();
+          '
+          npm publish --access public --provenance --loglevel verbose --tag "${{ steps.check_version.outputs.dist_tag }}"
 
