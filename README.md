@@ -242,7 +242,7 @@ Both CI workflows use the official [firebirdsql/firebird](https://hub.docker.com
 | [CI](.github/workflows/ci.yml) | The Node driver's tests against Firebird 3, 4 and 5 servers | push / PR |
 | [E2E](.github/workflows/e2e.yml) | Playwright browser tests (no Firebird needed) | push / PR |
 | [E2E](.github/workflows/e2e.yml) | Playwright e2e tests (against Firebird) | push / PR |
-| [Build WASM](.github/workflows/build-wasm.yml) | Compiles the engine from source, then runs every suite that needs the artifact — including the real-engine browser tests | push / PR |
+| [Build WASM](.github/workflows/build-wasm.yml) | Compiles the engine from source, runs all real-engine suites, attaches WASM binaries to `v*` GitHub Releases, and publishes to npm via OIDC Trusted Publishing (`--provenance`) | push / PR / `v*` tag |
 | [Deploy demo](.github/workflows/deploy-demo.yml) | Publishes the playground to GitHub Pages | push to `main` |
 
 ## License

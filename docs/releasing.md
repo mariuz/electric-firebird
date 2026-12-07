@@ -173,51 +173,23 @@ PnP. It is now a direct dependency.
 
 ---
 
-## 6. Automating it
+## 6. Automated Publishing on Tag Release (npm OIDC Trusted Publishing)
 
-A release workflow triggered by publishing a GitHub Release:
+[`.github/workflows/build-wasm.yml`](../.github/workflows/build-wasm.yml) (`publish-npm` job) automatically publishes `firebird-wasm` to npm with cryptographic `--provenance` attestations and **zero long-lived secrets** using [npm Trusted Publishing (OIDC)](https://docs.npmjs.com/trusted-publishers):
 
-```yaml
-name: Publish to npm
-on:
-  release:
-    types: [published]
+1. **Automatic on `v*` tag push:**
+   - Pushing a tag (`git tag -a v0.30.0 -m "v0.30.0" && git push origin v0.30.0`) builds the WASM engine from source, runs the real-engine Vitest + Playwright suites, uploads `firebird-embedded*.{js,wasm}` and `SHA256SUMS.txt` to the GitHub Release, verifies that `vX.Y.Z` matches `packages/firebird-wasm/package.json` (`X.Y.Z`), runs `check-publish.mjs` + `check-bundle-size.mjs`, and runs `npm publish --access public --provenance` (`--tag next` for pre-releases like `v0.31.0-rc.1`, `--tag latest` otherwise).
+2. **Fast publish-only dispatch for an existing `v*` tag (< 1 min):**
+   - Run `gh workflow run build-wasm.yml --ref v0.30.0 -f publish_only=true` (or trigger **Build WASM** in the GitHub Actions UI on tag `v0.30.0` with `publish_only: true`) to reuse the already-built `.wasm` assets from the GitHub Release (or latest `Build Firebird WASM` run) under the exact same `build-wasm.yml` OIDC identity without recompiling C++.
 
-permissions:
-  contents: read
-  id-token: write        # npm provenance
+### One-Time Trusted Publisher Configuration on npmjs.com
 
-jobs:
-  publish:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with: { submodules: true }
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          registry-url: 'https://registry.npmjs.org'
-      - run: npm install
+On `https://www.npmjs.com/package/firebird-wasm/access` under **Trusted Publisher** -> **GitHub Actions**, enter:
 
-      # Reuse the engine from Build WASM rather than spending an hour on it.
-      - run: |
-          gh run download --name firebird-wasm \
-            --dir packages/firebird-wasm/dist/wasm
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - run: npm run build -w packages/firebird-wasm
-      - run: npm publish -w packages/firebird-wasm --provenance
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-```
-
-This needs an `NPM_TOKEN` secret — an **automation** token, since a publish
-token subject to 2FA cannot be used unattended. `--provenance` records which
-workflow and commit produced the tarball, which consumers can verify.
-
-Consider [npm trusted publishing][trusted] instead: it uses the same OIDC
-identity as `id-token: write` and removes the long-lived token entirely.
+- **Organization or user:** `mariuz`
+- **Repository:** `electric-firebird`
+- **Workflow filename:** `build-wasm.yml`
+- **Environment name:** *(leave blank)*
 
 ---
 

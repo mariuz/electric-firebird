@@ -11,10 +11,16 @@ on:
         description: 'Firebird git ref (master or v5.0-release)'
         required: false
         default: 'master'
+      publish_only:
+        description: 'Skip WASM compile and publish an existing v* tag to npm via OIDC'
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   build-wasm:
     name: Build Firebird WASM
+    if: inputs.publish_only != true
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -251,6 +257,7 @@ jobs:
 
   build-wasm-v5:
     name: Build Firebird 5.0 LTS WASM (v5.0-release)
+    if: inputs.publish_only != true
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -342,7 +349,7 @@ jobs:
   # Only runs after the build and its integration tests have passed.
   publish-release-assets:
     name: Attach WASM to GitHub release
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') && inputs.publish_only != true
     needs: build-wasm
     runs-on: ubuntu-24.04
     permissions:
@@ -375,3 +382,110 @@ jobs:
             firebird-embedded.js firebird-embedded.wasm \
             firebird-embedded-st.js firebird-embedded-st.wasm \
             "firebird-wasm-${GITHUB_REF_NAME}.tar.gz" SHA256SUMS.txt
+
+  # Automatically publish `firebird-wasm` to npm via npm Trusted Publishing (OIDC)
+  # when a `v*` tag passes the WASM build & E2E suites (or via `publish_only: true`).
+  publish-npm:
+    name: Publish to npm (OIDC)
+    if: >-
+      always() &&
+      startsWith(github.ref, 'refs/tags/v') &&
+      (
+        inputs.publish_only == true ||
+        (needs.build-wasm.result == 'success' && needs.publish-release-assets.result == 'success')
+      )
+    needs: [build-wasm, publish-release-assets]
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: npm-publish-firebird-wasm
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - name: Checkout tagged commit
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Upgrade npm for Trusted Publishing OIDC (>= 11.5.1)
+        run: npm install -g npm@latest
+
+      - name: Verify tag matches package.json & check registry state
+        id: check_version
+        run: |
+          set -euo pipefail
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PKG_VERSION="$(node -p "require('./packages/firebird-wasm/package.json').version")"
+          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} (${TAG_VERSION}) does not match packages/firebird-wasm/package.json (${PKG_VERSION})"
+            exit 1
+          fi
+          if [[ "$PKG_VERSION" == *-* ]]; then
+            DIST_TAG="next"
+          else
+            DIST_TAG="latest"
+          fi
+          echo "version=$PKG_VERSION" >> "$GITHUB_OUTPUT"
+          echo "dist_tag=$DIST_TAG" >> "$GITHUB_OUTPUT"
+          if npm view "firebird-wasm@${PKG_VERSION}" version >/dev/null 2>&1; then
+            echo "already_published=true" >> "$GITHUB_OUTPUT"
+            echo "firebird-wasm@${PKG_VERSION} is already published on npm — skipping."
+          else
+            echo "already_published=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install dependencies
+        if: steps.check_version.outputs.already_published != 'true'
+        run: npm install
+
+      - name: Download WASM engine artifact (same run)
+        if: steps.check_version.outputs.already_published != 'true' && inputs.publish_only != true
+        uses: actions/download-artifact@v4
+        with:
+          name: firebird-wasm
+          path: packages/firebird-wasm/dist/wasm
+
+      - name: Download WASM engine from GitHub Release or prior run (publish_only mode)
+        if: steps.check_version.outputs.already_published != 'true' && inputs.publish_only == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          DEST="packages/firebird-wasm/dist/wasm"
+          mkdir -p "$DEST"
+          if gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            -p "firebird-embedded.js" \
+            -p "firebird-embedded.wasm" \
+            -p "firebird-embedded-st.js" \
+            -p "firebird-embedded-st.wasm" \
+            -D "$DEST" --clobber; then
+            echo "Downloaded WASM binaries from GitHub Release ${GITHUB_REF_NAME}."
+          else
+            RUN_ID="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow=build-wasm.yml --limit=15 --json databaseId,jobs \
+              --jq '[.[] | select(.jobs[]? | select(.name == "Build Firebird WASM" and .conclusion == "success"))][0].databaseId')"
+            if [ -z "$RUN_ID" ] || [ "$RUN_ID" = "null" ]; then
+              echo "::error::No completed Build Firebird WASM artifact found for ${GITHUB_REF_NAME}."
+              exit 1
+            fi
+            gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" -n firebird-wasm -D "$DEST"
+          fi
+
+      - name: Build dual CJS + ESM package & run prepublish checks
+        if: steps.check_version.outputs.already_published != 'true'
+        run: |
+          npm run build -w packages/firebird-wasm
+          npm run size -w packages/firebird-wasm
+          npm run check:bundle -w packages/firebird-wasm
+          node packages/firebird-wasm/scripts/check-publish.mjs
+
+      - name: Publish firebird-wasm to npm via OIDC Trusted Publishing
+        if: steps.check_version.outputs.already_published != 'true'
+        working-directory: packages/firebird-wasm
+        run: npm publish --access public --provenance --tag "${{ steps.check_version.outputs.dist_tag }}"
+
