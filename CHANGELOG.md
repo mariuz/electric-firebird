@@ -4,6 +4,12 @@ All notable changes to `firebird-wasm`. This project follows
 [semantic versioning](https://semver.org/); while the major version is 0 the
 API may still move between minor releases.
 
+## 0.30.1 — 2026-12-07
+
+### Added
+
+- **Automated npm OIDC Trusted Publishing (`--provenance`):** `v*` tag releases in `.github/workflows/build-wasm.yml` now automatically verify tag/package version parity, run `check-publish.mjs` + `check-bundle-size.mjs`, and publish `firebird-wasm` to npm with cryptographic SLSA/OIDC provenance attestations (including fast `publish_only` tag dispatch).
+
 ## 0.30.0 — 2026-12-07
 
 Consolidates milestones **M18–M38** plus dual ESM + CJS tree-shakeable packaging into a single release.

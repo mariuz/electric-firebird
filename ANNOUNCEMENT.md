@@ -1,6 +1,6 @@
 # Firebird runs in the browser, Workers, and Node
 
-**electric-firebird 0.30.0**
+**electric-firebird 0.30.1**
 
 The [Firebird](https://firebirdsql.org) relational engine, compiled to
 WebAssembly, running inside browsers, Web Workers, WinterCG Edge runtimes, and
