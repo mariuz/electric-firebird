@@ -1,144 +1,179 @@
 {
   "name": "firebird-wasm",
-  "version": "0.20.3",
+  "version": "0.30.0",
   "description": "Firebird embedded database in WebAssembly — runs in the browser and Node, like PGlite for PostgreSQL",
   "main": "dist/index.js",
+  "module": "dist/esm/index.js",
   "types": "dist/index.d.ts",
-  "browser": "dist/browser/index.js",
+  "browser": "dist/esm/browser/index.js",
   "bin": {
     "firebird-wasm": "./dist/cli.js"
   },
   "sideEffects": [
     "./dist/browser/worker-entry.js",
+    "./dist/esm/browser/worker-entry.js",
     "./dist/repl/index.js",
-    "./dist/cli.js"
+    "./dist/esm/repl/index.js",
+    "./dist/cli.js",
+    "./dist/esm/cli.js"
   ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
+      "import": "./dist/esm/index.js",
+      "require": "./dist/index.js"
     },
     "./browser": {
       "types": "./dist/browser/index.d.ts",
-      "default": "./dist/browser/index.js"
+      "import": "./dist/esm/browser/index.js",
+      "require": "./dist/browser/index.js"
     },
     "./browser/worker-entry": {
       "types": "./dist/browser/worker-entry.d.ts",
-      "default": "./dist/browser/worker-entry.js"
+      "import": "./dist/esm/browser/worker-entry.js",
+      "require": "./dist/browser/worker-entry.js"
     },
     "./react": {
       "types": "./dist/react/index.d.ts",
-      "default": "./dist/react/index.js"
+      "import": "./dist/esm/react/index.js",
+      "require": "./dist/react/index.js"
     },
     "./vue": {
       "types": "./dist/vue/index.d.ts",
-      "default": "./dist/vue/index.js"
+      "import": "./dist/esm/vue/index.js",
+      "require": "./dist/vue/index.js"
     },
     "./svelte": {
       "types": "./dist/svelte/index.d.ts",
-      "default": "./dist/svelte/index.js"
+      "import": "./dist/esm/svelte/index.js",
+      "require": "./dist/svelte/index.js"
     },
     "./solid": {
       "types": "./dist/solid/index.d.ts",
-      "default": "./dist/solid/index.js"
+      "import": "./dist/esm/solid/index.js",
+      "require": "./dist/solid/index.js"
     },
     "./tanstack": {
       "types": "./dist/tanstack/index.d.ts",
-      "default": "./dist/tanstack/index.js"
+      "import": "./dist/esm/tanstack/index.js",
+      "require": "./dist/tanstack/index.js"
     },
     "./tanstack-db": {
       "types": "./dist/tanstack-db/index.d.ts",
-      "default": "./dist/tanstack-db/index.js"
+      "import": "./dist/esm/tanstack-db/index.js",
+      "require": "./dist/tanstack-db/index.js"
     },
     "./pgwire": {
       "types": "./dist/pgwire/index.d.ts",
-      "default": "./dist/pgwire/index.js"
+      "import": "./dist/esm/pgwire/index.js",
+      "require": "./dist/pgwire/index.js"
     },
     "./parquet": {
       "types": "./dist/parquet.d.ts",
-      "default": "./dist/parquet.js"
+      "import": "./dist/esm/parquet.js",
+      "require": "./dist/parquet.js"
     },
     "./rxdb": {
       "types": "./dist/rxdb/index.d.ts",
-      "default": "./dist/rxdb/index.js"
+      "import": "./dist/esm/rxdb/index.js",
+      "require": "./dist/rxdb/index.js"
     },
     "./repl": {
       "types": "./dist/repl/index.d.ts",
-      "default": "./dist/repl/index.js"
+      "import": "./dist/esm/repl/index.js",
+      "require": "./dist/repl/index.js"
     },
     "./electric": {
       "types": "./dist/electric/index.d.ts",
-      "default": "./dist/electric/index.js"
+      "import": "./dist/esm/electric/index.js",
+      "require": "./dist/electric/index.js"
     },
     "./electric-server": {
       "types": "./dist/electric-server/index.d.ts",
-      "default": "./dist/electric-server/index.js"
+      "import": "./dist/esm/electric-server/index.js",
+      "require": "./dist/electric-server/index.js"
     },
     "./kysely": {
       "types": "./dist/kysely/index.d.ts",
-      "default": "./dist/kysely/index.js"
+      "import": "./dist/esm/kysely/index.js",
+      "require": "./dist/kysely/index.js"
     },
     "./drizzle": {
       "types": "./dist/drizzle/index.d.ts",
-      "default": "./dist/drizzle/index.js"
+      "import": "./dist/esm/drizzle/index.js",
+      "require": "./dist/drizzle/index.js"
     },
     "./prisma": {
       "types": "./dist/prisma/index.d.ts",
-      "default": "./dist/prisma/index.js"
+      "import": "./dist/esm/prisma/index.js",
+      "require": "./dist/prisma/index.js"
     },
     "./typeorm": {
       "types": "./dist/typeorm/index.d.ts",
-      "default": "./dist/typeorm/index.js"
+      "import": "./dist/esm/typeorm/index.js",
+      "require": "./dist/typeorm/index.js"
     },
     "./sequelize": {
       "types": "./dist/sequelize/index.d.ts",
-      "default": "./dist/sequelize/index.js"
+      "import": "./dist/esm/sequelize/index.js",
+      "require": "./dist/sequelize/index.js"
     },
     "./mikro-orm": {
       "types": "./dist/mikro-orm/index.d.ts",
-      "default": "./dist/mikro-orm/index.js"
+      "import": "./dist/esm/mikro-orm/index.js",
+      "require": "./dist/mikro-orm/index.js"
     },
     "./knex": {
       "types": "./dist/knex/index.d.ts",
-      "default": "./dist/knex/index.js"
+      "import": "./dist/esm/knex/index.js",
+      "require": "./dist/knex/index.js"
     },
     "./replicache": {
       "types": "./dist/replicache/index.d.ts",
-      "default": "./dist/replicache/index.js"
+      "import": "./dist/esm/replicache/index.js",
+      "require": "./dist/replicache/index.js"
     },
     "./vector": {
       "types": "./dist/vector/index.d.ts",
-      "default": "./dist/vector/index.js"
+      "import": "./dist/esm/vector/index.js",
+      "require": "./dist/vector/index.js"
     },
     "./fts": {
       "types": "./dist/fts/index.d.ts",
-      "default": "./dist/fts/index.js"
+      "import": "./dist/esm/fts/index.js",
+      "require": "./dist/fts/index.js"
     },
     "./replication": {
       "types": "./dist/replication/index.d.ts",
-      "default": "./dist/replication/index.js"
+      "import": "./dist/esm/replication/index.js",
+      "require": "./dist/replication/index.js"
     },
     "./columnar": {
       "types": "./dist/columnar.d.ts",
-      "default": "./dist/columnar.js"
+      "import": "./dist/esm/columnar.js",
+      "require": "./dist/columnar.js"
     },
     "./schema": {
       "types": "./dist/schema-validation.d.ts",
-      "default": "./dist/schema-validation.js"
+      "import": "./dist/esm/schema-validation.js",
+      "require": "./dist/schema-validation.js"
     },
     "./cli": {
       "types": "./dist/cli.d.ts",
-      "default": "./dist/cli.js"
+      "import": "./dist/esm/cli.js",
+      "require": "./dist/cli.js"
     },
     "./package.json": "./package.json"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node scripts/build-esm.mjs",
     "build:wasm": "bash wasm/build.sh",
     "test": "vitest run",
     "bench": "node bench/decode-bench.js",
     "bench:calls": "node bench/call-cost.js",
+    "bench:report": "node scripts/run-benchmarks.mjs",
     "size": "node scripts/size-budget.mjs",
+    "check:bundle": "node scripts/check-bundle-size.mjs",
     "lint": "eslint src --ext .ts",
     "clean": "rm -rf dist",
     "check:engine": "node scripts/check-engine.mjs",
@@ -232,6 +267,8 @@
   },
   "files": [
     "dist",
+    "!dist/**/*.map",
+    "!dist/.tsbuildinfo*",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"

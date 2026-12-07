@@ -64,6 +64,8 @@ npm run build -w packages/firebird-wasm
 
 ```bash
 npm test -w packages/firebird-wasm
+npm run check:bundle -w packages/firebird-wasm
+npm run size -w packages/firebird-wasm
 (cd e2e && npx playwright test --config playwright.wasm.config.ts)
 (cd e2e && npx playwright test --config playwright.demo.config.ts)
 ```
@@ -75,12 +77,12 @@ cd packages/firebird-wasm
 npm pack --dry-run
 ```
 
-Expect roughly:
+Expect roughly (both single-threaded and threaded `.wasm` builds + dual ESM `dist/esm/` and CJS `dist/` + `.d.ts` declarations, with `*.map` excluded):
 
 ```
-package size:  3.1 MB
-unpacked size: 9.5 MB
-total files:   66
+package size:  8.6 MB
+unpacked size: 30.6 MB
+total files:   777
 ```
 
 If you see thousands of files or hundreds of megabytes, the `files` field in

@@ -20,9 +20,12 @@ const problems = [];
 
 /** Every file a consumer needs, and why. */
 const REQUIRED = [
-  ['dist/index.js', 'Node entry point — run `npm run build`'],
+  ['dist/index.js', 'Node CJS entry point — run `npm run build`'],
+  ['dist/esm/index.js', 'Node/Bundler ESM entry point — run `npm run build`'],
+  ['dist/esm/package.json', 'ESM module scope marker — run `npm run build`'],
   ['dist/index.d.ts', 'Node type declarations — run `npm run build`'],
-  ['dist/browser/index.js', 'browser entry point — run `npm run build`'],
+  ['dist/browser/index.js', 'browser CJS entry point — run `npm run build`'],
+  ['dist/esm/browser/index.js', 'browser ESM entry point — run `npm run build`'],
   ['dist/browser/index.d.ts', 'browser type declarations — run `npm run build`'],
   [
     'dist/wasm/firebird-embedded.js',
@@ -87,6 +90,12 @@ if (problems.length === 0) {
           'Rebuild it (`npm run build:wasm`) or take the CI build from the release',
       );
     }
+  }
+
+  const { checkBundlesAndDualExports } = await import('./check-bundle-size.mjs');
+  const bundleCheck = await checkBundlesAndDualExports({ quiet: true });
+  if (!bundleCheck.ok) {
+    for (const p of bundleCheck.problems) problems.push(p);
   }
 }
 

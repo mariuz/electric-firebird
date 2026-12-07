@@ -13,7 +13,6 @@ import {
   type PageDiffOptions,
   type ApplyPageDiffOptions,
 } from './snapshots';
-import { introspect as introspectSchema, migrate as runMigrations } from './schema';
 import { buildCopyToStream } from './copy-stream';
 import { applySerializers } from './value-types';
 import { SharedEngineTransport } from './shared-transport';
@@ -30,10 +29,9 @@ import {
 import type { ReplicableDatabase } from '../replication/types';
 import type { WebSocketLike } from '../replication/transports';
 import type { RtcDataChannelLike } from '../replication/webrtc-resilient';
-import {
-  syncWithPeer,
-  type SyncHandle,
-  type SyncWithOptions,
+import type {
+  SyncHandle,
+  SyncWithOptions,
 } from '../replication/presets';
 import type { ColumnarQueryResult } from '../columnar';
 import type { TypedSqlFragment } from '../schema-validation';
@@ -58,24 +56,20 @@ import {
   type TableOptions,
   type TableRepository,
 } from '../table-api';
-import {
-  loadArrowIpcIntoDatabase,
-  type ArrowIngestResult,
-  type ArrowIngestSource,
-  type LoadArrowIpcOptions,
+import type {
+  ArrowIngestResult,
+  ArrowIngestSource,
+  LoadArrowIpcOptions,
 } from '../arrow-ingest';
-import {
-  registerVirtualTableOnDatabase,
-  type VirtualTableHandle,
-  type VirtualTableOptions,
-  type VirtualTableProvider,
+import type {
+  VirtualTableHandle,
+  VirtualTableOptions,
+  VirtualTableProvider,
 } from '../virtual-table';
-import {
-  createMaterializedViewOnDatabase,
-  listMaterializedViewsOnDatabase,
-  type MaterializedViewHandle,
-  type MaterializedViewInfo,
-  type MaterializedViewOptions,
+import type {
+  MaterializedViewHandle,
+  MaterializedViewInfo,
+  MaterializedViewOptions,
 } from '../materialized-view';
 import { decodeWireParamRows } from './wire-params';
 import {
@@ -386,6 +380,7 @@ export class FirebirdBrowser implements FirebirdDatabase {
     options: SyncWithOptions = {},
   ): Promise<SyncHandle> {
     await this.ensureReady();
+    const { syncWithPeer } = await import('../replication/presets');
     return syncWithPeer(this, peerOrUrl, options);
   }
 
@@ -463,6 +458,7 @@ export class FirebirdBrowser implements FirebirdDatabase {
     options: LoadArrowIpcOptions = {},
   ): Promise<ArrowIngestResult> {
     await this.ensureReady();
+    const { loadArrowIpcIntoDatabase } = await import('../arrow-ingest');
     return loadArrowIpcIntoDatabase(this, tableName, source, options);
   }
 
@@ -472,6 +468,7 @@ export class FirebirdBrowser implements FirebirdDatabase {
     options: VirtualTableOptions = {},
   ): Promise<VirtualTableHandle> {
     await this.ensureReady();
+    const { registerVirtualTableOnDatabase } = await import('../virtual-table');
     return registerVirtualTableOnDatabase(this, name, provider, options);
   }
 
@@ -481,6 +478,7 @@ export class FirebirdBrowser implements FirebirdDatabase {
     options: MaterializedViewOptions = {},
   ): Promise<MaterializedViewHandle<T>> {
     await this.ensureReady();
+    const { createMaterializedViewOnDatabase } = await import('../materialized-view');
     const handle = await createMaterializedViewOnDatabase<T>(this, name, selectSql, options);
     this.core.disposables.add(() => handle.dispose());
     return handle;
@@ -488,6 +486,7 @@ export class FirebirdBrowser implements FirebirdDatabase {
 
   async listMaterializedViews(): Promise<MaterializedViewInfo[]> {
     await this.ensureReady();
+    const { listMaterializedViewsOnDatabase } = await import('../materialized-view');
     return listMaterializedViewsOnDatabase(this);
   }
 
@@ -709,11 +708,13 @@ export class FirebirdBrowser implements FirebirdDatabase {
 
   async introspect(options: IntrospectOptions = {}): Promise<SchemaIntrospection> {
     await this.ensureReady();
+    const { introspect: introspectSchema } = await import('./schema');
     return introspectSchema(this, options);
   }
 
   async migrate(migrations: readonly Migration[], options: MigrateOptions = {}): Promise<MigrateResult> {
     await this.ensureReady();
+    const { migrate: runMigrations } = await import('./schema');
     return runMigrations(this, migrations, options);
   }
 

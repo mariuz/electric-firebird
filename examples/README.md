@@ -1,6 +1,20 @@
 # Example apps
 
-Two minimal apps, each built by its own bundler from the `firebird-wasm`
+## Instant Single-Command Examples (No Docker Required)
+
+Run any of these straight from the repository root after `npm run build -w packages/firebird-wasm`:
+
+| Example | What it shows | Run command |
+|---------|---------------|-------------|
+| [`local-first-sync/`](./local-first-sync) | Bidirectional `syncDatabases()`, per-column `HLC` CRDT offline merges, and `Zero`-style query-driven AST sync with TTL eviction | `node examples/local-first-sync/index.mjs` |
+| [`hybrid-rag-lakehouse/`](./hybrid-rag-lakehouse) | `32x` `RaBitQ` vector search + Okapi BM25 FTS, DuckDB-style `QUALIFY` SQL, and Apache Parquet `PAR1` predicate pushdown | `node examples/hybrid-rag-lakehouse/index.mjs` |
+| [`pgwire-graphql-server/`](./pgwire-graphql-server) | Live PostgreSQL v3 `pgwire` TCP server (`psql` / DBeaver compatible) + `pg_graphql` Relay/CRUD HTTP server with `O(1)` batched FK joins | `node examples/pgwire-graphql-server/index.mjs --smoke` |
+
+---
+
+## Browser Bundler & Full-Stack Sync Examples
+
+Two minimal browser apps, each built by its own bundler from the `firebird-wasm`
 package, and each run by CI in Chromium twice: served with COOP/COEP, where
 the page is cross-origin isolated and loads the threaded engine, and without,
 where it loads the build without threads.
@@ -10,27 +24,13 @@ where it loads the build without threads.
 | [`vite/`](./vite) | Vite 8 (Rolldown) | `new Worker(new URL('./engine-worker.js', import.meta.url))` |
 | [`webpack/`](./webpack) | webpack 5 | the same |
 
-And one that does something with it:
+And a full-stack ElectricSQL sync app:
 
 - [`electric/`](./electric): two lists of notes, each a table in the page's
   Firebird kept in step with a server, one Postgres through Electric and one
   a Firebird server through `firebird-wasm/electric-server`, with a Node
   server and a `docker-compose.yml` for the sources. Built with Vite. CI runs
   it against real containers.
-
-Both are the same four files around the bundler's configuration:
-
-- `src/main.js` — the page: open a database, create, insert, read back.
-- `src/engine-worker.js` — the Worker: the prelude, then the library's
-  `firebird-wasm/browser/worker-entry`, in that order.
-- `src/engine-prelude.js` — loads the engine's glue (`wasmGlueFile()` picks the
-  build the page can run) and sets `locateFile` for its `.wasm`.
-- `copy-engine.mjs` — copies the four engine files out of `node_modules` to be
-  served verbatim from the site root.
-
-The bundler configuration keeps the library's Node-only `require` of the glue
-out of the bundle (`external` in Vite, for the Worker too; `externals` in
-webpack). See [docs/integration.md](../docs/integration.md) §3 and §4.
 
 ```sh
 npm run build -w packages/firebird-wasm          # the package, from the repository root

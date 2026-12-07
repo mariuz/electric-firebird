@@ -4,6 +4,66 @@ All notable changes to `firebird-wasm`. This project follows
 [semantic versioning](https://semver.org/); while the major version is 0 the
 API may still move between minor releases.
 
+## 0.30.0 — 2026-12-07
+
+Consolidates milestones **M18–M38** plus dual ESM + CJS tree-shakeable packaging into a single release.
+
+### Added
+
+- **Dual ESM + CommonJS Packaging & Tree-Shaking (`dist/esm/` + `dist/`, `check:bundle`):**
+  - Every subpath export (`firebird-wasm`, `/browser`, `/vector`, `/fts`, `/parquet`, `/pgwire`, `/electric`, `/electric-server`, `/replication`, `/columnar`, `/schema`, `/repl`, `/cli`, UI hooks, and ORM drivers) now ships conditional `"import"` (ESM) and `"require"` (CJS) entrypoints with `"sideEffects"` metadata and bundler-friendly dynamic WASM glue loading (`@vite-ignore` / `webpackIgnore`) so Vite, Next.js, Rollup, Webpack, and esbuild work with zero manual `external` configuration.
+- **Unified Database API, Columnar / Apache Arrow IPC & Developer CLI (`M18`–`M24`):**
+  - Isomorphic `openDatabase(uri)` (`memory://`, `idb://`, `opfs://`, `file://`, `firebird://`), `await using` (`Symbol.asyncDispose`), structured `FirebirdError` (`gdscode`, `sqlState`, `constraint`, `hint`), `db.table<T>()` typed CRUD/upsert/keyset pagination, `db.pipeline()` / `db.preparePipeline()` (`FBP\x01` / `FBP\x02` wire frames), `db.queryColumnar()`, `db.queryArrow()` / `db.loadArrowIpc()` (Apache Arrow IPC V5 + CSV/NDJSON stream converters), `db.createMaterializedView()`, `db.registerVirtualTable()`, Standard Schema v1 (`Zod` / `Valibot` / `ArkType`) + `createTypedSql<DB>()`, and the `npx firebird-wasm` CLI.
+- **Local-First Sync, Electric v1.x Parity, Zero AST Sync, PowerSync Buckets & Replicache (`M19`–`M38`):**
+  - One-liner `syncDatabases()` / `db.syncWith()` (`mode: 'native' | 'logical'`), `createReplicaRouter()` (`read-your-writes` LSN fencing), S3/R2 SigV4 WAL shipping & PITR (`createObjectStoreReplicationTarget`, `restoreDatabaseToPointInTime`), WebRTC `RTCDataChannel` P2P sync, SSE fanout hub (`createSseReplicationHub`), JWT/JWKS tenant & RLS sync guards, durable optimistic outbox (`FB_OPTIMISTIC_OUTBOX$`) + Undo/Redo, `createWasmShapeServer()` (CDN `/v1/shape` + SSE + `subset__*` + subquery `move-in`/`move-out`), `createElectricIngestServer()` (`FB_MUTATION_LEDGER$`), `createAtomicMultiShapeSync()` (`FB_SHAPE_BARRIERS$`), `createSyncBucketEngine()` (`O(k log N)` Merkle anti-entropy in `FB_SYNC_BUCKETS$`), `createZeroQuerySync()` + `createHlcColumnCrdt()` (`FB_QUERY_SUBSCRIPTIONS$`, `FB_HLC_META$`), TanStack DB (`firebird-wasm/tanstack-db`), and Replicache (`firebird-wasm/replicache`).
+- **Open Lakehouse Trio, Columnar Pruning & DuckDB Analytical SQL (`M33`–`M38`):**
+  - Zero-dependency Apache Parquet (`PAR1`) reader/writer (`firebird-wasm/parquet`, `writeParquet`, `readParquet`), Apache Iceberg v2 snapshots & schema evolution (`createIcebergTable`, `FB_ICEBERG_TABLES$`), Delta Lake `_delta_log` + `PAR1` checkpoints (`createDeltaLakeTable`, `FB_DELTA_TABLES$`), Apache Arrow Flight SQL RPC (`createArrowFlightServer`), `SplitBlockBloomFilter` (`SBBF`) + Min/Max Zone Maps (`createZoneMapIndex`, `FB_ZONEMAP_INDEX$`), `RoaringBitmap` (`RB32` in `FB_ROARING_BITMAPS$`), `HyperLogLog` / `Count-Min Sketch` / `T-Digest` (`FB_SKETCHES$`), `rewriteAnalyticalSql()` (`QUALIFY`, `PIVOT`, `UNPIVOT`, `GROUP BY ALL`, `SELECT * EXCLUDE`), `executeAsofJoin()`, `executeMatchRecognize()` (SQL:2016 CEP), and `rewriteGroupingSetsSql()` (`GROUPING SETS` / `ROLLUP` / `CUBE`).
+- **Vector Quantization (`FLOAT32` / `INT8` / `HALFVEC` / `SPARSEVEC` / `PQ` / `BITVEC` / `RaBitQ`), `DiskANN` & `GraphRAG` (`M25`–`M38`):**
+  - Persistent `HnswIndex` (`int8` & binary quantization, `autoSync`), `HALFVEC` (`float16`), Matryoshka (`MRL`) 2-pass funnel search, `Vamana` Filtered-DiskANN (`FB_DISKANN_INDEX$`), `SPARSEVEC` (`SPLADE`), `ColBERT` `MaxSim`, Product Quantization (`FB_VECTOR_PQ$`), 1-bit `BITVEC` + SIGMOD `RaBitQ` (`32x` compression in `FB_RABITQ_INDEX$`), Louvain `GraphRAG` community search (`FB_GRAPH_COMMUNITIES$`), bi-temporal `createAgentMemoryStore()` (`FB_AGENT_MEMORY$`), semantic query cache (`FB_SEMANTIC_CACHE$`), and guarded MCP server (`createFirebirdMcpServer`).
+- **PostgreSQL `pgwire` v3, Enterprise Extensions, Security & 7 ORM Drivers (`M28`–`M38`):**
+  - `firebird-wasm/pgwire` (`SCRAM-SHA-256`, `SSLRequest` TLS, `COPY` CSV/binary `PGCOPY`, `LISTEN`/`NOTIFY`, `START_REPLICATION ... LOGICAL pgoutput`, `CancelRequest`, `createPgWirePooler`), `JSONB` GIN (`FB_JSON_GIN$`), `pg_trgm` (`FB_TRGM_INDEX$`), `ltree` & range exclusion (`FB_LTREE_INDEX$`, `FB_EXCLUSION_INDEX$`), `Apache AGE` Cypher graphs (`FB_AGE_GRAPHS$`), `Z-Set` IVM (`FB_IVM_VIEWS$`), `pg_partman` (`FB_PARTITIONS$`), SQL/MED `FDW` (`FB_FDW_TABLES$`), `pg_graphql` (`FB_GRAPHQL_META$`), SQL `RLS` (`FB_RLS_POLICIES$`), `DBOS` durable workflows (`FB_DBOS_WORKFLOWS$`), `Zanzibar` ReBAC (`FB_ZANZIBAR_TUPLES$`), Dynamic Data Masking + Feistel `FPE` + Differential Privacy (`FB_MASKING_POLICIES$`, `FB_PRIVACY_BUDGET$`), blind-index E2EE (`FB_BLIND_INDEX$`), and first-class adapters for **Kysely**, **Drizzle**, **Prisma**, **TypeORM**, **Sequelize**, **MikroORM**, and **Knex.js**.
+
+## 0.20.3 — 2026-11-10
+
+### Added
+
+- **Journal compaction & automated retention policies (`compactJournal` / `applyRetentionPolicy`):** coalesce superseded per-row mutations (`INSERT` + `UPDATE` → `INSERT`, `UPDATE` + `UPDATE` → `UPDATE`, `INSERT` + `DELETE` → elided) in `FB_REPL_JOURNAL$` while preserving the high-water LSN, and enforce `maxEntries` / `maxAgeMs` retention limits with optional pre-prune encrypted PITR archive rotation.
+- **Replication telemetry & Prometheus / OpenTelemetry export (`createReplicationMetricsCollector` / `formatPrometheusReplicationMetrics`):** collect live replication metrics (`lagEntries`, `lagMs`, `journalDepth`, `activeSlots`, `dlqDepth`, `throughputEntriesPerSec`, `conflictRate`, `bytesTransferred`) and export in Prometheus text exposition or OpenTelemetry format; surface `FB_REPL_DLQ$` quarantined entries in `<firebird-repl>`.
+- **Schema-aware replication & DDL compatibility guard (`classifyDdlStatement` / `resolveDdlConflict` / `checkReplicationSchemaCompatibility`):** classify DDL operations into additive vs. destructive changes, support `ddlPolicy: 'apply' | 'idempotent' | 'additive-only'` on subscribers, and inspect source vs. replica catalogs to detect schema drift and generate remediation DDL.
+- **Replication Simulator v3 (`demo/public/replication.html`):** interactive 3-node Hub-and-Spoke / Mesh cluster panel, live `watermarks[subscriber][publisher]` matrix, journal compaction controls, `FB_REPL_DLQ$` quarantine/retry inspector, and CI Playwright E2E gate.
+
+### Fixed
+
+- **Publishing:** the npm 0.20.1 package shipped `firebird-embedded.wasm` and `firebird-embedded-st.wasm` that trap on every attach under Node (`createDatabase` and `attachDatabase` alike: `RuntimeError: null function or function signature mismatch`, so no statement runs); they were not the CI build of the same sources, whose files (byte-identical to 0.16.0's) run. `prepublishOnly` now runs each engine build in `dist/wasm` before publishing (`scripts/check-engine.mjs`, also `npm run check:engine`): it creates a database, answers `SELECT 1 FROM rdb$database` and keeps a row, each build in a child process with a time limit (`CHECK_ENGINE_TIMEOUT_MS`, 60 s), since the threaded build's trap leaves the engine silent rather than throwing. Republishing with the CI-built engine attached to the `v0.20.2` release fixes installs of 0.20.x.
+
+## 0.20.2 — 2026-11-07
+
+### Fixed
+
+- **Replication on real Firebird WASM:** quoted the `"PUBLICATION"` column in `FB_REPL_JOURNAL$`, `FB_REPL_SLOTS$` and `FB_REPL_MIRROR$` DDL/DML/queries (`PUBLICATION` is a reserved keyword in Firebird 4.0+).
+- **Replication triggers via `FirebirdBrowser`:** `installReplicationTriggers` now executes `CREATE OR ALTER TRIGGER` inside a single transaction statement (`execPsqlDdl`) rather than top-level `exec()`, avoiding `splitStatements()` semicolon truncation on PSQL variable declarations and blocks.
+- **Unified LSN sequence & trigger/mirror deduplication:** `recordDml()` and `captureTableChanges()` now draw LSNs from `FB_REPL_LSN_GEN$` (when installed) and normalize primary-key JSON values (`looseKey`) so tables with active PSQL capture triggers are not double-journalled or collided on `FB_REPL_JOURNAL$.LSN` during `sync()`.
+
+## 0.20.1 — 2026-11-06
+
+### Fixed
+
+- **Replication:** `gzipBytes` / `gunzipBytes` awaited `writer.write()` before reading the output stream, which deadlocks in browsers once `CompressionStream` applies backpressure. This hung encrypted/compressed journal segments (`encodeEncryptedJournalSegment`, `exportJournalArchive`) in the browser; the output is now consumed concurrently.
+- **Replication Simulator demo:** the "promoted" topology badge no longer resets on the next render, and the binary segment dump decodes its header via `decodeNativeJournalSegment` instead of reading wrong offsets.
+- **E2E:** corrected `replication-demo.spec.ts` assertions to match the simulator's real output.
+
+## 0.20.0 — 2026-11-06
+
+### Added
+
+- **Replication (`firebird-wasm/replication`)** — journal-based logical replication on top of `FB_REPL_JOURNAL$`: publications/subscriptions, replication slots, HLC + per-column CRDT conflict resolution, row filters and column projection, HTTP/SSE, BroadcastChannel and WebSocket transports, and Firebird 4/5 binary journal segments (`0x52444246`).
+- **Failover & time travel** — `promoteReplica()`, `asOfLsn()` and `rewindToLsn()`; AES-256-GCM + Gzip encrypted journal segments (`0x53444246`).
+- **Multi-node topologies** — `createReplicationMesh()` / `createReplicationHub()` with transitive origin routing, `watermarkMatrix()` and quorum `pruneQuorum()`.
+- **Dead-letter queue** — `FB_REPL_DLQ$`, `onApplyError`, `validateEntry`, `listDlq()`, `retryDlq()`, `discardDlq()`.
+- **PII masking & row transforms** — `transformRow` and `createPiiMaskingTransformer()`.
+- **PITR archives** — `exportJournalArchive()` / `applyJournalArchive()`.
+- **`<firebird-repl>` replication tab**, the Replication Simulator v2 demo (`replication.html`), `docs/replication.md`, and a Playwright E2E suite for the simulator.
+
 ## 0.16.0 — 2026-11-02
 
 ### Added

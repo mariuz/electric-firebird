@@ -1,0 +1,12 @@
+{
+  "name": "example-pgwire-graphql-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node index.mjs",
+    "test": "node index.mjs --smoke"
+  },
+  "dependencies": {
+    "firebird-wasm": "^0.30.0"
+  }
+}

@@ -13,8 +13,9 @@
 | [Engine Builds](./builds.md) | Comparing the default single-threaded build (`firebird-embedded-st`) and the threaded build (`firebird-embedded`) |
 | [Database Replication](./replication.md) | Logical/journal & native Firebird engine replication, CRDTs, multi-node mesh/hub, DLQ, PITR archives, and time-travel |
 | [Architecture](./architecture.md) | How the WASM C++ bridge, binary wire protocol (`FBR\x01`), VFS layers, and Node.js driver fit together |
+| [Benchmarks](./benchmarks.md) | Reproducible WASM SQL, columnar Arrow/Parquet, vector ANN, and tree-shaken bundle footprint report |
 | [How It Was Ported](./porting.md) | Engineering deep dive: porting Firebird C++ to 32-bit WebAssembly with Emscripten |
-| [Roadmap](./roadmap.md) | Milestone history (M0–M17), PGlite feature comparison, and architecture notes |
+| [Roadmap](./roadmap.md) | Milestone history (`M0`–`M38`), PGlite feature comparison, and architecture notes |
 | [Contributing](./contributing.md) | Development setup, testing suites, benchmarks, and coding guidelines |
 | [Releasing](./releasing.md) | Pre-publish engine verification and npm release workflow |
 | [Changelog](../CHANGELOG.md) | Release history |

@@ -1,0 +1,12 @@
+{
+  "name": "example-local-first-sync",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node index.mjs",
+    "test": "node index.mjs"
+  },
+  "dependencies": {
+    "firebird-wasm": "^0.30.0"
+  }
+}
