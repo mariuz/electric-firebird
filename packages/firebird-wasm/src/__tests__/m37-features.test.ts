@@ -58,6 +58,13 @@ import {
   normalizeKnexQuery,
 } from '../knex';
 
+import { existsSync as wasmFileExists } from 'node:fs';
+import { resolve as resolveWasmPath } from 'node:path';
+
+// The engine's tests need the no-threads WASM build (packages/firebird-wasm/wasm/build.sh); without
+// it, as in CI's unit-test job, they are skipped, as in m18–m20.
+const HAS_ST_WASM = wasmFileExists(resolveWasmPath(__dirname, '../../dist/wasm/firebird-embedded-st.js'));
+
 describe('M37: Merkle Sync Buckets, Roaring Bitmaps + ASOF JOIN, Dynamic Masking & DP, HALFVEC/DiskANN & SQL/MED FDW + Knex', () => {
   it('enforces strict < 1,000-line source modularity across every non-test .ts file in src/', () => {
     const srcDir = path.resolve(__dirname, '..');
@@ -84,7 +91,7 @@ describe('M37: Merkle Sync Buckets, Roaring Bitmaps + ASOF JOIN, Dynamic Masking
     expect(violations).toEqual([]);
   });
 
-  it('M37 Item 1: reconciles parameterized Sync Buckets via `O(k log N)` Merkle subtree pruning & recovers evicted buckets', async () => {
+  it.skipIf(!HAS_ST_WASM)('M37 Item 1: reconciles parameterized Sync Buckets via `O(k log N)` Merkle subtree pruning & recovers evicted buckets', async () => {
     const sourceDb = await openDatabase('memory://m37_bucket_src');
     const replicaDb = await openDatabase('memory://m37_bucket_rep');
     try {
@@ -154,7 +161,7 @@ describe('M37: Merkle Sync Buckets, Roaring Bitmaps + ASOF JOIN, Dynamic Masking
     }
   });
 
-  it('M37 Item 2: compresses `Array` / `Bitmap` / RLE `Run` Roaring Bitmaps, runs SQL UDRs & executes `ASOF JOIN` (`LEFT JOIN LATERAL` + tolerance) and `POSITIONAL JOIN`', async () => {
+  it.skipIf(!HAS_ST_WASM)('M37 Item 2: compresses `Array` / `Bitmap` / RLE `Run` Roaring Bitmaps, runs SQL UDRs & executes `ASOF JOIN` (`LEFT JOIN LATERAL` + tolerance) and `POSITIONAL JOIN`', async () => {
     const db = await openDatabase('memory://m37_roaring_asof');
     try {
       // 1. RLE RunContainer compression on contiguous range [1000, 51000)
@@ -233,7 +240,7 @@ describe('M37: Merkle Sync Buckets, Roaring Bitmaps + ASOF JOIN, Dynamic Masking
     }
   });
 
-  it('M37 Item 3: enforces role-aware Dynamic Data Masking, invertible Feistel `FPE` tokenization & `(epsilon, delta)`-Differential Privacy budgets', async () => {
+  it.skipIf(!HAS_ST_WASM)('M37 Item 3: enforces role-aware Dynamic Data Masking, invertible Feistel `FPE` tokenization & `(epsilon, delta)`-Differential Privacy budgets', async () => {
     // 1. Bijective Format-Preserving Tokenization preserves dashes, @, case & exact length
     const ssn = '123-45-6789';
     const tokSsn = fpeTokenize(ssn, 'vault-secret-key', 'PATIENTS.SSN');
@@ -312,7 +319,7 @@ describe('M37: Merkle Sync Buckets, Roaring Bitmaps + ASOF JOIN, Dynamic Masking
     }
   });
 
-  it('M37 Item 4: encodes IEEE-754 `HALFVEC` (`float16`), runs Matryoshka (`MRL`) 2-pass funnel search & queries `Vamana` Filtered-DiskANN (`FB_DISKANN_INDEX$`)', async () => {
+  it.skipIf(!HAS_ST_WASM)('M37 Item 4: encodes IEEE-754 `HALFVEC` (`float16`), runs Matryoshka (`MRL`) 2-pass funnel search & queries `Vamana` Filtered-DiskANN (`FB_DISKANN_INDEX$`)', async () => {
     // 1. IEEE-754 float16 HALFVEC round-trip & 2x compression
     const hv = parseHalfVec('[1.5, -0.25, 0, 42.5]');
     expect(hv.byteLength).toBe(8); // 4 dims * 2 bytes = 8 bytes (vs 16 bytes in float32)
@@ -373,7 +380,7 @@ describe('M37: Merkle Sync Buckets, Roaring Bitmaps + ASOF JOIN, Dynamic Masking
     }
   });
 
-  it('M37 Item 5: executes SQL/MED Foreign Data Wrappers (`REST` & `PAR1` Parquet pushdown + local `JOIN`) and runs `Knex.js` QueryBuilder & SchemaBuilder', async () => {
+  it.skipIf(!HAS_ST_WASM)('M37 Item 5: executes SQL/MED Foreign Data Wrappers (`REST` & `PAR1` Parquet pushdown + local `JOIN`) and runs `Knex.js` QueryBuilder & SchemaBuilder', async () => {
     const db = await openDatabase('memory://m37_fdw_knex');
     try {
       const objStore = createMemoryObjectStoreAdapter();

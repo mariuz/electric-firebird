@@ -48,6 +48,13 @@ import {
 } from '../mikro-orm';
 import { runCli } from '../cli';
 
+import { existsSync as wasmFileExists } from 'node:fs';
+import { resolve as resolveWasmPath } from 'node:path';
+
+// The engine's tests need the no-threads WASM build (packages/firebird-wasm/wasm/build.sh); without
+// it, as in CI's unit-test job, they are skipped, as in m18–m20.
+const HAS_ST_WASM = wasmFileExists(resolveWasmPath(__dirname, '../../dist/wasm/firebird-embedded-st.js'));
+
 describe('M36: Atomic Multi-Shape Barriers, Delta Lake + Analytical SQL, pg_partman Partitioning, Agentic Memory & Arrow Flight / MikroORM', () => {
   it('enforces strict < 1,000-line source modularity across every non-test .ts file in src/', () => {
     const srcDir = path.resolve(__dirname, '..');
@@ -74,7 +81,7 @@ describe('M36: Atomic Multi-Shape Barriers, Delta Lake + Analytical SQL, pg_part
     expect(violations).toEqual([]);
   });
 
-  it('M36 Item 1: coalesces multi-shape batches by `txid`, auto-discovers `RDB$REF_CONSTRAINTS` FK order & eliminates parent/child FK tearing', async () => {
+  it.skipIf(!HAS_ST_WASM)('M36 Item 1: coalesces multi-shape batches by `txid`, auto-discovers `RDB$REF_CONSTRAINTS` FK order & eliminates parent/child FK tearing', async () => {
     const db = await openDatabase('memory://m36_multishape');
     try {
       await db.execute(
@@ -146,7 +153,7 @@ describe('M36: Atomic Multi-Shape Barriers, Delta Lake + Analytical SQL, pg_part
     }
   });
 
-  it('M36 Item 2: manages Delta Lake `_delta_log` versions, `_last_checkpoint` PAR1, `vacuum()`, CLI `export-delta` & DuckDB `PIVOT`/`UNPIVOT`/`QUALIFY`/`EXCLUDE`', async () => {
+  it.skipIf(!HAS_ST_WASM)('M36 Item 2: manages Delta Lake `_delta_log` versions, `_last_checkpoint` PAR1, `vacuum()`, CLI `export-delta` & DuckDB `PIVOT`/`UNPIVOT`/`QUALIFY`/`EXCLUDE`', async () => {
     const db = await openDatabase('memory://m36_delta_olap');
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fb-delta-'));
     try {
@@ -291,7 +298,7 @@ describe('M36: Atomic Multi-Shape Barriers, Delta Lake + Analytical SQL, pg_part
     }
   });
 
-  it('M36 Item 3: routes `INSERT`s via `pg_partman`-style PSQL `BEFORE INSERT` view triggers, prunes partitions at compile time & drops expired partitions', async () => {
+  it.skipIf(!HAS_ST_WASM)('M36 Item 3: routes `INSERT`s via `pg_partman`-style PSQL `BEFORE INSERT` view triggers, prunes partitions at compile time & drops expired partitions', async () => {
     const db = await openDatabase('memory://m36_partman');
     try {
       const partMgr = await createPartitionManager(db);
@@ -349,7 +356,7 @@ describe('M36: Atomic Multi-Shape Barriers, Delta Lake + Analytical SQL, pg_part
     }
   });
 
-  it('M36 Item 4: supersedes bi-temporal agent facts, queries `asOfMs` historical truth, compacts episodes & checkpoints LangGraph threads', async () => {
+  it.skipIf(!HAS_ST_WASM)('M36 Item 4: supersedes bi-temporal agent facts, queries `asOfMs` historical truth, compacts episodes & checkpoints LangGraph threads', async () => {
     const db = await openDatabase('memory://m36_agent_mem');
     try {
       const mem = await createAgentMemoryStore(db);
@@ -433,7 +440,7 @@ describe('M36: Atomic Multi-Shape Barriers, Delta Lake + Analytical SQL, pg_part
     }
   });
 
-  it('M36 Item 5: streams zero-copy Arrow IPC V5 over `createArrowFlightServer` (`DoPut` + `DoGet`) & flushes MikroORM Identity-Map `UnitOfWork`', async () => {
+  it.skipIf(!HAS_ST_WASM)('M36 Item 5: streams zero-copy Arrow IPC V5 over `createArrowFlightServer` (`DoPut` + `DoGet`) & flushes MikroORM Identity-Map `UnitOfWork`', async () => {
     const db = await openDatabase('memory://m36_flight_mikro');
     try {
       const flightSrv = createArrowFlightServer(db, { apiKey: 'flt_secret' });

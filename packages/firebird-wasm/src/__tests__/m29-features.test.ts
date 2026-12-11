@@ -45,6 +45,13 @@ import {
 } from '../browser';
 import { runCli } from '../cli';
 
+import { existsSync as wasmFileExists } from 'node:fs';
+import { resolve as resolveWasmPath } from 'node:path';
+
+// The engine's tests need the no-threads WASM build (packages/firebird-wasm/wasm/build.sh); without
+// it, as in CI's unit-test job, they are skipped, as in m18–m20.
+const HAS_ST_WASM = wasmFileExists(resolveWasmPath(__dirname, '../../dist/wasm/firebird-embedded-st.js'));
+
 describe('M29: Time-Series Store & LTTB, 2D Spatial R-Tree, CloudEvents CDC Sink, WinterCG Edge SQL Gateway & Sub-1,100-Line Modularity', () => {
   it('enforces strict < 1,100-line source modularity across every non-test .ts file in src/', () => {
     const srcRoot = path.resolve(__dirname, '..');
@@ -68,7 +75,7 @@ describe('M29: Time-Series Store & LTTB, 2D Spatial R-Tree, CloudEvents CDC Sink
     expect(oversized).toEqual([]);
   });
 
-  it('M29 Item 1: parses durations, fills time gaps (locf & linear), preserves peaks via LTTB, runs continuous rollups + retention, and evaluates TS_BUCKET SQL UDR', async () => {
+  it.skipIf(!HAS_ST_WASM)('M29 Item 1: parses durations, fills time gaps (locf & linear), preserves peaks via LTTB, runs continuous rollups + retention, and evaluates TS_BUCKET SQL UDR', async () => {
     expect(parseBucketIntervalMs('500ms')).toBe(500);
     expect(parseBucketIntervalMs('10s')).toBe(10_000);
     expect(parseBucketIntervalMs('5m')).toBe(300_000);
@@ -201,7 +208,7 @@ describe('M29: Time-Series Store & LTTB, 2D Spatial R-Tree, CloudEvents CDC Sink
     }
   });
 
-  it('M29 Item 2: indexes WKT & GeoJSON geometries in persistent 2D R-Tree (FB_SPATIAL_INDEX$), runs Haversine kNN/radius & hole-aware polygon checks, auto-syncs mutations, and evaluates ST_* SQL UDRs', async () => {
+  it.skipIf(!HAS_ST_WASM)('M29 Item 2: indexes WKT & GeoJSON geometries in persistent 2D R-Tree (FB_SPATIAL_INDEX$), runs Haversine kNN/radius & hole-aware polygon checks, auto-syncs mutations, and evaluates ST_* SQL UDRs', async () => {
     const pt = parseGeoGeometry('POINT(26.1025 44.4268)');
     expect(JSON.parse(toGeoJson(pt))).toEqual({ type: 'Point', coordinates: [26.1025, 44.4268] });
     expect(toWkt(pt)).toBe('POINT (26.1025 44.4268)');
@@ -335,7 +342,7 @@ describe('M29: Time-Series Store & LTTB, 2D Spatial R-Tree, CloudEvents CDC Sink
     }
   });
 
-  it('M29 Item 3: streams CloudEvents v1.0 & Arrow IPC CDC batches with HMAC-SHA256 webhook signatures, durable FB_CDC_OFFSETS$, FB_CDC_DLQ$ quarantine, and CLI cdc-sink', async () => {
+  it.skipIf(!HAS_ST_WASM)('M29 Item 3: streams CloudEvents v1.0 & Arrow IPC CDC batches with HMAC-SHA256 webhook signatures, durable FB_CDC_OFFSETS$, FB_CDC_DLQ$ quarantine, and CLI cdc-sink', async () => {
     const sampleEvt = toCloudEvent(
       {
         lsn: 7,
@@ -496,7 +503,7 @@ describe('M29: Time-Series Store & LTTB, 2D Spatial R-Tree, CloudEvents CDC Sink
     }
   });
 
-  it('M29 Item 4: coalesces pages in KeyValuePageVFS and serves WinterCG Edge SQL Gateway (auth, readOnly/allowedTables firewall, ETag 304, Arrow IPC & atomic /batch rollback)', async () => {
+  it.skipIf(!HAS_ST_WASM)('M29 Item 4: coalesces pages in KeyValuePageVFS and serves WinterCG Edge SQL Gateway (auth, readOnly/allowedTables firewall, ETag 304, Arrow IPC & atomic /batch rollback)', async () => {
     // 1. KeyValuePageVFS multi-page chunk coalescing & shrink cleanup
     const kvMap = new Map<string, Uint8Array>();
     let batchWriteCalls = 0;

@@ -32,6 +32,13 @@ import {
 } from '../browser';
 import { runCli } from '../cli';
 
+import { existsSync as wasmFileExists } from 'node:fs';
+import { resolve as resolveWasmPath } from 'node:path';
+
+// The engine's tests need the no-threads WASM build (packages/firebird-wasm/wasm/build.sh); without
+// it, as in CI's unit-test job, they are skipped, as in m18–m20.
+const HAS_ST_WASM = wasmFileExists(resolveWasmPath(__dirname, '../../dist/wasm/firebird-embedded-st.js'));
+
 function graphVec(text: string): number[] {
   const lower = text.toLowerCase();
   const sAuth = (lower.match(/jwt|jwks|auth|token|rls/g) ?? []).length;
@@ -65,7 +72,7 @@ describe('M28: Job Queue & Workflows, Knowledge-GraphRAG, Online Migrator, Workl
     expect(oversized).toEqual([]);
   });
 
-  it('Item 1: parses 5-field cron & @every schedules, deduplicates jobs, handles lease expiry + DLQ, runs background worker & replays crash-safe workflows', async () => {
+  it.skipIf(!HAS_ST_WASM)('Item 1: parses 5-field cron & @every schedules, deduplicates jobs, handles lease expiry + DLQ, runs background worker & replays crash-safe workflows', async () => {
     const cron = parseCronExpression('*/15 9-17 * * 1-5');
     expect(cron.kind).toBe('cron');
     expect(cron.minutes?.has(0)).toBe(true);
@@ -207,7 +214,7 @@ describe('M28: Job Queue & Workflows, Knowledge-GraphRAG, Online Migrator, Workl
     }
   });
 
-  it('Item 2: traverses cyclic property graphs via Firebird WITH RECURSIVE SQL, computes shortestPath & PageRank, compiles Cypher-lite & serves GraphRAG + MCP graph_search', async () => {
+  it.skipIf(!HAS_ST_WASM)('Item 2: traverses cyclic property graphs via Firebird WITH RECURSIVE SQL, computes shortestPath & PageRank, compiles Cypher-lite & serves GraphRAG + MCP graph_search', async () => {
     const db = new FirebirdBrowser('memory://m28-graph', {
       threads: false,
       types: { binary: true },
@@ -325,7 +332,7 @@ describe('M28: Job Queue & Workflows, Knowledge-GraphRAG, Online Migrator, Workl
     }
   });
 
-  it('Item 3: executes zero-downtime Expand / Backfill / Contract online migrations with bidirectional PSQL dual-write triggers & rollback', async () => {
+  it.skipIf(!HAS_ST_WASM)('Item 3: executes zero-downtime Expand / Backfill / Contract online migrations with bidirectional PSQL dual-write triggers & rollback', async () => {
     const db = new FirebirdBrowser('memory://m28-online-mig', { threads: false });
     try {
       await db.exec(`
@@ -447,7 +454,7 @@ describe('M28: Job Queue & Workflows, Knowledge-GraphRAG, Online Migrator, Workl
     }
   });
 
-  it('Item 4: detects NATURAL scans, unindexed FKs, redundant prefix indexes & inactive indexes via createWorkloadAdvisor, applies fixes & exposes CLI worker/migrate-online/advise', async () => {
+  it.skipIf(!HAS_ST_WASM)('Item 4: detects NATURAL scans, unindexed FKs, redundant prefix indexes & inactive indexes via createWorkloadAdvisor, applies fixes & exposes CLI worker/migrate-online/advise', async () => {
     const db = new FirebirdBrowser('memory://m28-advisor', { threads: false });
     try {
       await db.exec(`
