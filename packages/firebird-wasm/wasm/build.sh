@@ -2,13 +2,20 @@
 # build.sh – Build Firebird Embedded as a WASM module via Emscripten
 #
 # Usage:
-#   ./build.sh [--firebird-src <path>] [--output <dir>] [--variant all|threads|single]
+#   ./build.sh [--firebird-src <path>] [--output <dir>] [--variant all|threads|single] [--debug]
 #
 #   --variant threads  firebird-embedded.{js,wasm}: pthreads over Web Workers,
 #                      needs SharedArrayBuffer (cross-origin isolation)
 #   --variant single   firebird-embedded-st.{js,wasm}: no threads, a plain
 #                      ArrayBuffer heap (FB_WASM_THREADS=OFF)
 #   --variant all      both (the default)
+#   --debug            a build to find a trap with: Emscripten's assertions, function names in
+#                      stack traces, and SAFE_HEAP=2 (every load and store checked: an out-of-bounds
+#                      or null access stops at the instruction that made it, not wherever it lands;
+#                      misaligned ones, legal in WebAssembly, pass – the engine makes one at start). Its
+#                      own build trees (build-debug, build-st-debug), so the release build's
+#                      objects stay as they are, and dist/wasm-debug unless --output says else.
+#                      Larger and slower than the release build; not for shipping.
 #
 # Requirements:
 #   - Emscripten SDK (emsdk) must be activated  (source emsdk_env.sh)
@@ -32,16 +39,19 @@ OUTPUT_DIR="${SCRIPT_DIR}/../dist/wasm"
 PATCHES_DIR="${SCRIPT_DIR}/patches"
 VARIANT="all"
 FB_GIT_REF="${FB_GIT_REF:-}"
+DEBUG=0
+OUTPUT_SET=0
 
 # ── Parse arguments ──────────────────────────────────────────────────────────
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --firebird-src) FIREBIRD_SRC="$2"; shift 2 ;;
-    --output)       OUTPUT_DIR="$2";   shift 2 ;;
+    --output)       OUTPUT_DIR="$2"; OUTPUT_SET=1; shift 2 ;;
+    --debug)        DEBUG=1;           shift ;;
     --variant)      VARIANT="$2";      shift 2 ;;
     --firebird-ref) FB_GIT_REF="$2";   shift 2 ;;
     -h|--help)
-      echo "Usage: $0 [--firebird-src <path>] [--firebird-ref <ref>] [--output <dir>] [--variant all|threads|single]"
+      echo "Usage: $0 [--firebird-src <path>] [--firebird-ref <ref>] [--output <dir>] [--variant all|threads|single] [--debug]"
       exit 0
       ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
@@ -51,6 +61,14 @@ case "${VARIANT}" in
   all|threads|single) ;;
   *) echo "Unknown variant: ${VARIANT} (all, threads or single)" >&2; exit 1 ;;
 esac
+# (--debug: build trees of its own, and its own output unless one was named)
+BUILD_SUFFIX=""
+DEBUG_CMAKE_ARGS=()
+if [[ "${DEBUG}" == "1" ]]; then
+  BUILD_SUFFIX="-debug"
+  DEBUG_CMAKE_ARGS=(-DFB_WASM_DEBUG=ON -DFB_WASM_SANITIZE=safe-heap-wasm)
+  if [[ "${OUTPUT_SET}" == "0" ]]; then OUTPUT_DIR="${SCRIPT_DIR}/../dist/wasm-debug"; fi
+fi
 
 # ── Verify Emscripten ────────────────────────────────────────────────────────
 if ! command -v emcc &>/dev/null; then
@@ -147,7 +165,7 @@ HEAD_STAMP_FILE="${SCRIPT_DIR}/build-native-config/.firebird-head"
 if [[ -f "${HEAD_STAMP_FILE}" && "$(cat "${HEAD_STAMP_FILE}" 2>/dev/null || true)" != "${FB_HEAD_SHA}" ]]; then
   echo "Firebird HEAD changed ($(cat "${HEAD_STAMP_FILE}") -> ${FB_HEAD_SHA}); cleaning build caches…"
   rm -rf "${SCRIPT_DIR}/build-native-config" "${SCRIPT_DIR}/build-epp-cache" \
-         "${SCRIPT_DIR}/build" "${SCRIPT_DIR}/build-st"
+         "${SCRIPT_DIR}/build" "${SCRIPT_DIR}/build-st" "${SCRIPT_DIR}/build-debug" "${SCRIPT_DIR}/build-st-debug"
 fi
 
 # ── Apply WASM / ICU patches ────────────────────────────────────────────────
@@ -569,7 +587,8 @@ build_variant() {
     -DFIREBIRD_SRC="${FIREBIRD_SRC}" \
     -DFB_EPP_GENERATED_DIR="${EPP_OUT_DIR}" \
     -DFB_WASM_THREADS="${threads}" \
-    -DCMAKE_BUILD_TYPE=Release
+    -DCMAKE_BUILD_TYPE=Release \
+    ${DEBUG_CMAKE_ARGS[@]+"${DEBUG_CMAKE_ARGS[@]}"}
 
   echo "Building ${name}…"
   cmake --build "${build_dir}" -j"$(nproc)"
@@ -580,10 +599,10 @@ build_variant() {
 }
 
 if [[ "${VARIANT}" == "all" || "${VARIANT}" == "threads" ]]; then
-  build_variant ON "${SCRIPT_DIR}/build" firebird-embedded
+  build_variant ON "${SCRIPT_DIR}/build${BUILD_SUFFIX}" firebird-embedded
 fi
 if [[ "${VARIANT}" == "all" || "${VARIANT}" == "single" ]]; then
-  build_variant OFF "${SCRIPT_DIR}/build-st" firebird-embedded-st
+  build_variant OFF "${SCRIPT_DIR}/build-st${BUILD_SUFFIX}" firebird-embedded-st
 fi
 
 echo ""
