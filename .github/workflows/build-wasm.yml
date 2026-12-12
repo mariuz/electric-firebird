@@ -486,25 +486,11 @@ jobs:
           npm run check:bundle -w packages/firebird-wasm
           node packages/firebird-wasm/scripts/check-publish.mjs
 
-      - name: Inspect OIDC claims & publish firebird-wasm to npm via Trusted Publishing
+      # Trusted Publisher on npmjs.com: user `mariuz`, repo `electric-firebird`,
+      # workflow `build-wasm.yml`, no environment. A mismatch surfaces as
+      # ENEEDAUTH; rerun with `--loglevel verbose` to see the exchange error.
+      - name: Publish firebird-wasm to npm via OIDC Trusted Publishing
         if: steps.check_version.outputs.already_published != 'true'
         working-directory: packages/firebird-wasm
-        run: |
-          node -e '
-            (async () => {
-              const u = process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
-              const t = process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
-              if (!u || !t) { console.log("OIDC env vars missing!"); return; }
-              const url = new URL(u);
-              url.searchParams.append("audience", "npm:registry.npmjs.org");
-              const r = await fetch(url.href, {
-                headers: { Authorization: "Bearer " + t, Accept: "application/json" }
-              });
-              const j = await r.json();
-              const payload = JSON.parse(Buffer.from(j.value.split(".")[1], "base64url").toString("utf8"));
-              const { repository, repository_owner, workflow_ref, job_workflow_ref, ref, ref_type, event_name, environment, aud, sub } = payload;
-              console.log("OIDC Claims:", JSON.stringify({ repository, repository_owner, workflow_ref, job_workflow_ref, ref, ref_type, event_name, environment, aud, sub }, null, 2));
-            })();
-          '
-          npm publish --access public --provenance --loglevel verbose --tag "${{ steps.check_version.outputs.dist_tag }}"
+        run: npm publish --access public --provenance --tag "${{ steps.check_version.outputs.dist_tag }}"
 
