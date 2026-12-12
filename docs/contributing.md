@@ -44,6 +44,23 @@ cd e2e
 FIREBIRD_PASSWORD=masterkey npx playwright test
 ```
 
+**A test that needs the WASM engine skips itself where there is none.** CI's unit-test job
+(Build & Unit Tests) builds no engine, so a test that opens a `FirebirdBrowser`, or calls anything
+that does, fails there with `firebird-embedded-st.js not found` unless it's guarded the way the
+feature files are:
+
+```ts
+import { existsSync as wasmFileExists } from 'node:fs';
+import { resolve as resolveWasmPath } from 'node:path';
+
+const HAS_ST_WASM = wasmFileExists(resolveWasmPath(__dirname, '../../dist/wasm/firebird-embedded-st.js'));
+
+it.skipIf(!HAS_ST_WASM)('does something with the engine', async () => { … });
+```
+
+Tests that need no engine (codecs, parsers, pure functions) stay plain `it` and run everywhere.
+To check a new file, run it once without `dist/wasm/`: what fails there needs the guard.
+
 ### 5. Run the decode benchmark
 
 ```bash
