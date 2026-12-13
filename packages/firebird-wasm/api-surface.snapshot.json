@@ -4,7 +4,7 @@
     ".": {
       "importPath": "firebird-wasm",
       "tier": "stable",
-      "exportCount": 1704,
+      "exportCount": 1705,
       "exports": {
         "adcDistance": {
           "kind": "function",
@@ -12796,6 +12796,10 @@
             "segmentsApplied"
           ]
         },
+        "wasmEnginePackage": {
+          "kind": "function",
+          "signature": "(threads?: boolean | \"auto\") => \"firebird-wasm-engine-st\" | \"firebird-wasm-engine-mt\""
+        },
         "wasmGlueFile": {
           "kind": "function",
           "signature": "(threads?: boolean | \"auto\") => string"
@@ -13344,7 +13348,7 @@
     "./browser": {
       "importPath": "firebird-wasm/browser",
       "tier": "stable",
-      "exportCount": 1747,
+      "exportCount": 1748,
       "exports": {
         "acquireDatabaseLock": {
           "kind": "function",
@@ -26496,6 +26500,10 @@
             "running",
             "segmentsApplied"
           ]
+        },
+        "wasmEnginePackage": {
+          "kind": "function",
+          "signature": "(threads?: boolean | \"auto\") => \"firebird-wasm-engine-st\" | \"firebird-wasm-engine-mt\""
         },
         "wasmGlueFile": {
           "kind": "function",

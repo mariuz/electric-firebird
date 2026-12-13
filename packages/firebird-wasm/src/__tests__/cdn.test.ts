@@ -21,18 +21,18 @@ describe('VERSION', () => {
 });
 
 describe('cdnArtifacts', () => {
-  it('points at jsDelivr by default, at this exact version', () => {
+  it('points at jsDelivr by default, using the matching split engine package at this exact version', () => {
     const { glueUrl, locateFile } = cdnArtifacts({ threads: true });
-    const base = `https://cdn.jsdelivr.net/npm/firebird-wasm@${VERSION}/dist/wasm/`;
+    const base = `https://cdn.jsdelivr.net/npm/firebird-wasm-engine-mt@${VERSION}/wasm/`;
     expect(glueUrl).toBe(`${base}firebird-embedded.js`);
     expect(locateFile('firebird-embedded.wasm')).toBe(`${base}firebird-embedded.wasm`);
   });
 
-  it('names the build without threads when asked', () => {
+  it('names the single-threaded engine package without threads when asked', () => {
     const { glueUrl, locateFile } = cdnArtifacts({ threads: false, cdn: 'unpkg', version: '9.9.9' });
-    expect(glueUrl).toBe('https://unpkg.com/firebird-wasm@9.9.9/dist/wasm/firebird-embedded-st.js');
+    expect(glueUrl).toBe('https://unpkg.com/firebird-wasm-engine-st@9.9.9/wasm/firebird-embedded-st.js');
     expect(locateFile('firebird-embedded-st.wasm'))
-      .toBe('https://unpkg.com/firebird-wasm@9.9.9/dist/wasm/firebird-embedded-st.wasm');
+      .toBe('https://unpkg.com/firebird-wasm-engine-st@9.9.9/wasm/firebird-embedded-st.wasm');
   });
 
   it('takes any base URL, with or without the trailing slash', () => {

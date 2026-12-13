@@ -1,0 +1,48 @@
+{
+  "name": "firebird-wasm-engine-st",
+  "version": "0.30.1",
+  "description": "Single-threaded Firebird WebAssembly engine binary for firebird-wasm (runs in every browser and Node.js without COOP/COEP headers)",
+  "license": "Apache-2.0",
+  "author": "mariuz",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./wasm/firebird-embedded-st.js": "./wasm/firebird-embedded-st.js",
+    "./wasm/firebird-embedded-st.wasm": "./wasm/firebird-embedded-st.wasm",
+    "./firebird-embedded-st.js": "./wasm/firebird-embedded-st.js",
+    "./firebird-embedded-st.wasm": "./wasm/firebird-embedded-st.wasm",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "wasm/firebird-embedded-st.js",
+    "wasm/firebird-embedded-st.wasm",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "stage": "node scripts/stage-wasm.mjs",
+    "prepublishOnly": "node scripts/check-engine-pkg.mjs"
+  },
+  "homepage": "https://mariuz.github.io/electric-firebird/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mariuz/electric-firebird.git",
+    "directory": "packages/firebird-wasm-engine-st"
+  },
+  "bugs": {
+    "url": "https://github.com/mariuz/electric-firebird/issues"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

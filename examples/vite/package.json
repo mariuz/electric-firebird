@@ -10,6 +10,10 @@
   "dependencies": {
     "firebird-wasm": "file:../../packages/firebird-wasm"
   },
+  "optionalDependencies": {
+    "firebird-wasm-engine-st": "file:../../packages/firebird-wasm-engine-st",
+    "firebird-wasm-engine-mt": "file:../../packages/firebird-wasm-engine-mt"
+  },
   "devDependencies": {
     "vite": "8.3.4"
   }

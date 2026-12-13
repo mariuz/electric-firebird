@@ -77,14 +77,16 @@ async function runBuild(threads) {
 /** Every build's result: { name, file, ok, skipped, problem }. */
 export async function checkEngine(report = () => {}) {
   const builds = [
-    { name: 'without threads', file: 'firebird-embedded-st.wasm', threads: false },
-    { name: 'threaded', file: 'firebird-embedded.wasm', threads: true },
+    { name: 'without threads', file: 'firebird-embedded-st.wasm', pkg: 'firebird-wasm-engine-st', threads: false },
+    { name: 'threaded', file: 'firebird-embedded.wasm', pkg: 'firebird-wasm-engine-mt', threads: true },
   ];
   const results = [];
   const done = (r) => { results.push(r); report(r); };
   for (const build of builds) {
-    if (!fs.existsSync(path.join(pkgDir, 'dist/wasm', build.file))) {
-      done({ ...build, ok: false, problem: `dist/wasm/${build.file} is missing` });
+    const inSplitPkg = path.resolve(pkgDir, '..', build.pkg, 'wasm', build.file);
+    const inDistWasm = path.join(pkgDir, 'dist/wasm', build.file);
+    if (!fs.existsSync(inSplitPkg) && !fs.existsSync(inDistWasm)) {
+      done({ ...build, ok: false, problem: `${build.pkg}/wasm/${build.file} (and dist/wasm/${build.file}) is missing` });
       continue;
     }
     if (build.threads && typeof SharedArrayBuffer === 'undefined') {

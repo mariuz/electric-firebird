@@ -513,15 +513,29 @@ jobs:
           node packages/firebird-wasm/scripts/check-publish.mjs
 
       # Trusted Publisher on npmjs.com: user `mariuz`, repo `electric-firebird`,
-      # workflow `build-wasm.yml`, no environment. A mismatch surfaces as
-      # ENEEDAUTH; rerun with `--loglevel verbose` to see the exchange error.
-      - name: Publish firebird-wasm to npm via OIDC Trusted Publishing
+      # workflow `build-wasm.yml`, no environment (register for `firebird-wasm`,
+      # `firebird-wasm-engine-st`, and `firebird-wasm-engine-mt`).
+      # Engine packages publish before `firebird-wasm` so `optionalDependencies`
+      # resolve immediately when consumers install `firebird-wasm`.
+      - name: Publish optional WASM engine packages & core firebird-wasm via OIDC
         if: steps.check_version.outputs.already_published != 'true'
-        working-directory: packages/firebird-wasm
-        run: npm publish --access public --provenance --tag "${{ steps.check_version.outputs.dist_tag }}"
+        env:
+          PKG_VERSION: ${{ steps.check_version.outputs.version }}
+          DIST_TAG: ${{ steps.check_version.outputs.dist_tag }}
+        run: |
+          set -euo pipefail
+          for pkg in firebird-wasm-engine-st firebird-wasm-engine-mt firebird-wasm; do
+            if npm view "${pkg}@${PKG_VERSION}" version >/dev/null 2>&1; then
+              echo "${pkg}@${PKG_VERSION} is already published on npm — skipping."
+            else
+              echo "Publishing ${pkg}@${PKG_VERSION} (--tag ${DIST_TAG})..."
+              (cd "packages/${pkg}" && npm publish --access public --provenance --tag "${DIST_TAG}")
+            fi
+          done
 
-  # Install the freshly published tarball from registry.npmjs.org into an empty
-  # temp directory and smoke-test CJS, ESM, CLI, live WASM SQL, and provenance.
+  # Install the freshly published tarballs from registry.npmjs.org into clean
+  # temp directories and smoke-test default install, `--omit=optional` slim
+  # install, CJS, ESM, CLI, live WASM SQL, and provenance.
   verify-npm:
     name: Post-publish npm smoke test
     needs: publish-npm
@@ -538,29 +552,34 @@ jobs:
       - name: Upgrade npm
         run: npm install -g npm@latest
 
-      - name: Wait for npm CDN propagation & verify published package
+      - name: Wait for npm CDN propagation & verify published packages
         env:
           PKG_VERSION: ${{ needs.publish-npm.outputs.version }}
         run: |
           set -euo pipefail
-          echo "Waiting for firebird-wasm@${PKG_VERSION} to propagate on registry.npmjs.org..."
-          READY=0
-          for attempt in $(seq 1 48); do
-            STATUS=$(curl -s -o /dev/null -w "%{http_code}" "https://registry.npmjs.org/firebird-wasm/${PKG_VERSION}?t=$(date +%s)")
-            if [ "$STATUS" = "200" ]; then
-              READY=1
-              echo "firebird-wasm@${PKG_VERSION} is live on npm (attempt ${attempt})."
-              break
+          for pkg in firebird-wasm-engine-st firebird-wasm; do
+            echo "Waiting for ${pkg}@${PKG_VERSION} to propagate on registry.npmjs.org..."
+            READY=0
+            for attempt in $(seq 1 48); do
+              STATUS=$(curl -s -o /dev/null -w "%{http_code}" "https://registry.npmjs.org/${pkg}/${PKG_VERSION}?t=$(date +%s)")
+              if [ "$STATUS" = "200" ]; then
+                READY=1
+                echo "${pkg}@${PKG_VERSION} is live on npm (attempt ${attempt})."
+                break
+              fi
+              sleep 10
+            done
+            if [ "$READY" != "1" ]; then
+              echo "::error::Timed out waiting for ${pkg}@${PKG_VERSION} to appear on registry.npmjs.org"
+              exit 1
             fi
-            sleep 10
           done
-          if [ "$READY" != "1" ]; then
-            echo "::error::Timed out waiting for firebird-wasm@${PKG_VERSION} to appear on registry.npmjs.org"
-            exit 1
-          fi
 
           SMOKE_DIR="$(mktemp -d)"
-          trap 'rm -rf "$SMOKE_DIR"' EXIT
+          SLIM_DIR="$(mktemp -d)"
+          trap 'rm -rf "$SMOKE_DIR" "$SLIM_DIR"' EXIT
+
+          # A. Standard install (pulls firebird-wasm + firebird-wasm-engine-st via optionalDependencies)
           cd "$SMOKE_DIR"
           npm init -y >/dev/null
           npm install "firebird-wasm@${PKG_VERSION}"
@@ -578,7 +597,7 @@ jobs:
           # 3. CJS require() check
           node -e "const fb = require('firebird-wasm'); if (fb.VERSION !== '${PKG_VERSION}') throw new Error('CJS mismatch: ' + fb.VERSION);"
 
-          # 4. ESM import() + live WASM SQL execution check
+          # 4. ESM import() + live WASM SQL execution check (resolved from firebird-wasm-engine-st)
           node --input-type=module -e "
             import { openDatabase, VERSION } from 'firebird-wasm';
             if (VERSION !== '${PKG_VERSION}') throw new Error('ESM mismatch: ' + VERSION);
@@ -586,6 +605,18 @@ jobs:
             const res = await db.query('SELECT 1 + 1 AS N FROM RDB\$DATABASE');
             if (Number(res.rows[0].N) !== 2) throw new Error('Unexpected SQL result: ' + JSON.stringify(res.rows));
             await db.close();
-            console.log('Verified CJS, ESM, CLI, provenance, and WASM SQL on firebird-wasm@' + VERSION);
+            console.log('Verified CJS, ESM, CLI, provenance, and split WASM SQL on firebird-wasm@' + VERSION);
+          "
+
+          # B. Slim `--omit=optional` install (zero WASM binaries downloaded)
+          cd "$SLIM_DIR"
+          npm init -y >/dev/null
+          npm install --omit=optional "firebird-wasm@${PKG_VERSION}"
+          node --input-type=module -e "
+            import { VERSION, wasmEnginePackage, cdnArtifacts } from 'firebird-wasm/browser';
+            if (VERSION !== '${PKG_VERSION}') throw new Error('Slim ESM mismatch: ' + VERSION);
+            if (wasmEnginePackage() !== 'firebird-wasm-engine-st') throw new Error('Unexpected default engine pkg');
+            if (!cdnArtifacts().glueUrl.includes('firebird-wasm-engine-st@')) throw new Error('Unexpected CDN URL');
+            console.log('Verified slim --omit=optional install on firebird-wasm@' + VERSION);
           "
 

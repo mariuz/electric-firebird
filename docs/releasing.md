@@ -1,6 +1,6 @@
 # Publishing to npm
 
-The package is [`firebird-wasm`](https://www.npmjs.com/package/firebird-wasm), at `packages/firebird-wasm`.
+The packages are [`firebird-wasm`](https://www.npmjs.com/package/firebird-wasm) (`packages/firebird-wasm`, slim TypeScript/JS core) and its two split WebAssembly engine packages [`firebird-wasm-engine-st`](https://www.npmjs.com/package/firebird-wasm-engine-st) (`packages/firebird-wasm-engine-st`, default single-threaded engine in `optionalDependencies`) and [`firebird-wasm-engine-mt`](https://www.npmjs.com/package/firebird-wasm-engine-mt) (`packages/firebird-wasm-engine-mt`, opt-in multi-threaded engine).
 
 > **The one thing that makes this different from an ordinary npm package:**
 > `npm run build` does *not* produce the engine. `firebird-embedded.wasm` comes
@@ -184,7 +184,7 @@ PnP. It is now a direct dependency.
 
 ### One-Time Trusted Publisher Configuration on npmjs.com
 
-On `https://www.npmjs.com/package/firebird-wasm/access` under **Trusted Publisher** -> **GitHub Actions**, enter:
+Register the same GitHub Actions Trusted Publisher entry on `npmjs.com` for **`firebird-wasm`**, **`firebird-wasm-engine-st`**, and **`firebird-wasm-engine-mt`** (note: for the very first `0.x`/`1.0` publish of a brand-new package name on npm, initialize `firebird-wasm-engine-st` and `firebird-wasm-engine-mt` once with `npm publish --access public` locally or `npm trust github <pkg> --repo mariuz/electric-firebird --file build-wasm.yml --yes`):
 
 - **Organization or user:** `mariuz`
 - **Repository:** `electric-firebird`

@@ -40,7 +40,7 @@ export function resolveWasmEnginePath(
   }
   if (allowPackageFallback) {
     try {
-      return require.resolve(`${wasmVariantPackageName(variant)}/${filename}`);
+      return require.resolve(`${wasmVariantPackageName(variant)}/wasm/${filename}`);
     } catch {
       // Optional engine package not installed
     }

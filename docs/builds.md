@@ -1,11 +1,10 @@
 # The two engine builds: with threads and without
 
-`firebird-wasm` ships Firebird 6 compiled to WebAssembly twice. The two builds
-run the same engine from the same source, and differ only in whether it has
-threads:
+`firebird-wasm` compiles Firebird to WebAssembly twice and publishes each build as its own optional engine package so consumers only download what they use:
 
-| | Without threads (default) | With threads |
+| | Without threads (default) | With threads (opt-in) |
 |---|---|---|
+| npm package | `firebird-wasm-engine-st` (in `optionalDependencies`) | `firebird-wasm-engine-mt` (`npm i firebird-wasm-engine-mt`) |
 | Files | `firebird-embedded-st.js` + `.wasm` | `firebird-embedded.js` + `.wasm` |
 | Size, `.wasm` (gzipped) | 9.35 MB (3.05 MB) | 9.43 MB (3.07 MB) |
 | Memory | a plain `ArrayBuffer` | a `SharedArrayBuffer` |

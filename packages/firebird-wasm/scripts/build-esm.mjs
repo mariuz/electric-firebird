@@ -86,20 +86,27 @@ function transformEsmFile(filePath) {
     },
   );
 
-  // 3. In `wasm-loader.js`, replace CJS `require('../dist/wasm/...')` with a
-  //    Node-ESM dynamic `import()` using `import.meta.url` + bundler ignore hints
-  //    so Vite/Webpack/esbuild browser builds need zero manual `external` rules!
+  // 3. In `wasm-loader.js`, replace CJS `require(...)` with a Node-ESM dynamic
+  //    `import()` probing the split optional engine package first and falling
+  //    back to `../wasm/`, with `@vite-ignore` / `webpackIgnore` hints so
+  //    Vite/Webpack/esbuild browser builds need zero manual `external` rules!
   if (relFromEsm === 'wasm-loader.js') {
     const cjsGluePattern =
-      /if\s*\(typeof globalThis !== 'undefined' && typeof globalThis\['process'\] !== 'undefined'\)\s*\{[\s\S]*?return glue;\s*\}\s*catch\s*\{/;
+      /if\s*\(typeof globalThis !== 'undefined' && typeof globalThis\['process'\] !== 'undefined'\)\s*\{[\s\S]*?return glue;\s*\}\s*catch\s*\{\s*try\s*\{[\s\S]*?return glue;\s*\}\s*catch\s*\{/;
     const esmGlueReplacement = [
       "if (typeof globalThis !== 'undefined' && Boolean(globalThis['process']?.versions?.node)) {",
+      "    const isSt = glueFile === 'firebird-embedded-st.js';",
+      "    const wasmName = isSt ? 'firebird-embedded-st.js' : 'firebird-embedded.js';",
+      "    const pkgSpec = (isSt ? 'firebird-wasm-engine-st' : 'firebird-wasm-engine-mt') + '/wasm/' + wasmName;",
       '    try {',
-      "      const wasmName = glueFile === 'firebird-embedded-st.js' ? 'firebird-embedded-st.js' : 'firebird-embedded.js';",
-      '      const glueUrl = new URL(`../wasm/${wasmName}`, import.meta.url).href;',
-      '      const mod = await import(/* @vite-ignore */ /* webpackIgnore: true */ glueUrl);',
+      '      const mod = await import(/* @vite-ignore */ /* webpackIgnore: true */ pkgSpec);',
       '      return mod.default ?? mod;',
       '    } catch {',
+      '      try {',
+      '        const glueUrl = new URL(`../wasm/${wasmName}`, import.meta.url).href;',
+      '        const mod = await import(/* @vite-ignore */ /* webpackIgnore: true */ glueUrl);',
+      '        return mod.default ?? mod;',
+      '      } catch {',
     ].join('\n');
     if (!cjsGluePattern.test(code)) {
       throw new Error('build-esm: expected Node glue loader block in dist/esm/wasm-loader.js');

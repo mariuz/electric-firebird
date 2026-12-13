@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 const pkgDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const problems = [];
 
-/** Every file a consumer needs, and why. */
+/** Every file a consumer needs in the core `firebird-wasm` package, and why. */
 const REQUIRED = [
   ['dist/index.js', 'Node CJS entry point — run `npm run build`'],
   ['dist/esm/index.js', 'Node/Bundler ESM entry point — run `npm run build`'],
@@ -27,22 +27,6 @@ const REQUIRED = [
   ['dist/browser/index.js', 'browser CJS entry point — run `npm run build`'],
   ['dist/esm/browser/index.js', 'browser ESM entry point — run `npm run build`'],
   ['dist/browser/index.d.ts', 'browser type declarations — run `npm run build`'],
-  [
-    'dist/wasm/firebird-embedded.js',
-    'Emscripten glue — run `npm run build:wasm`',
-  ],
-  [
-    'dist/wasm/firebird-embedded.wasm',
-    'the engine itself — run `npm run build:wasm`',
-  ],
-  [
-    'dist/wasm/firebird-embedded-st.js',
-    'Emscripten glue of the build without threads — run `npm run build:wasm`',
-  ],
-  [
-    'dist/wasm/firebird-embedded-st.wasm',
-    'the engine without threads — run `npm run build:wasm`',
-  ],
   ['LICENSE', 'required by the declared licence'],
   ['README.md', 'shown on the npm package page'],
 ];
@@ -53,17 +37,43 @@ for (const [file, why] of REQUIRED) {
   }
 }
 
-// A zero-length or truncated artifact would satisfy an existence check and
-// fail at instantiation. The real binary is around 9 MB.
-for (const name of ['firebird-embedded.wasm', 'firebird-embedded-st.wasm']) {
-  const wasm = path.join(pkgDir, 'dist/wasm', name);
-  if (!fs.existsSync(wasm)) continue;
-  const mb = fs.statSync(wasm).size / 1024 / 1024;
-  if (mb < 1) {
-    problems.push(
-      `dist/wasm/${name} is only ${mb.toFixed(2)} MB; ` +
-        'expected roughly 9 MB — the build looks truncated',
-    );
+// Verify split optional engine packages are staged and version-locked (M40).
+const corePkg = JSON.parse(fs.readFileSync(path.join(pkgDir, 'package.json'), 'utf8'));
+if (!Array.isArray(corePkg.files) || !corePkg.files.includes('!dist/wasm/**')) {
+  problems.push('package.json "files" must exclude "!dist/wasm/**" so WASM binaries ship only via split optional engine packages');
+}
+if (corePkg.optionalDependencies?.['firebird-wasm-engine-st'] !== corePkg.version) {
+  problems.push(
+    `optionalDependencies["firebird-wasm-engine-st"] (${corePkg.optionalDependencies?.['firebird-wasm-engine-st']}) must match package version (${corePkg.version})`,
+  );
+}
+
+for (const [engPkgName, files] of [
+  ['firebird-wasm-engine-st', ['firebird-embedded-st.js', 'firebird-embedded-st.wasm']],
+  ['firebird-wasm-engine-mt', ['firebird-embedded.js', 'firebird-embedded.wasm']],
+]) {
+  const engDir = path.resolve(pkgDir, '..', engPkgName);
+  const engPkgJsonPath = path.join(engDir, 'package.json');
+  if (!fs.existsSync(engPkgJsonPath)) {
+    problems.push(`missing sibling engine package ${engPkgName}`);
+    continue;
+  }
+  const engPkg = JSON.parse(fs.readFileSync(engPkgJsonPath, 'utf8'));
+  if (engPkg.version !== corePkg.version) {
+    problems.push(`${engPkgName} version (${engPkg.version}) does not match firebird-wasm (${corePkg.version}) — run \`npm run build\``);
+  }
+  for (const name of files) {
+    const staged = path.join(engDir, 'wasm', name);
+    if (!fs.existsSync(staged)) {
+      problems.push(`missing ${engPkgName}/wasm/${name} — run \`npm run build:wasm && npm run build\``);
+      continue;
+    }
+    if (name.endsWith('.wasm')) {
+      const mb = fs.statSync(staged).size / 1024 / 1024;
+      if (mb < 1) {
+        problems.push(`${engPkgName}/wasm/${name} is only ${mb.toFixed(2)} MB; expected ~9 MB — truncated build`);
+      }
+    }
   }
 }
 

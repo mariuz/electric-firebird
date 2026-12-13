@@ -496,6 +496,17 @@ export function wasmGlueFile(threads: boolean | 'auto' = 'auto'): string {
   return useThreads(threads) ? 'firebird-embedded.js' : 'firebird-embedded-st.js';
 }
 
+/**
+ * The optional npm engine package that carries the build `threads` selects:
+ * `'firebird-wasm-engine-st'` by default (installed via `optionalDependencies`),
+ * or `'firebird-wasm-engine-mt'` when `threads === true`.
+ */
+export function wasmEnginePackage(
+  threads: boolean | 'auto' = 'auto',
+): 'firebird-wasm-engine-st' | 'firebird-wasm-engine-mt' {
+  return useThreads(threads) ? 'firebird-wasm-engine-mt' : 'firebird-wasm-engine-st';
+}
+
 function useThreads(threads: boolean | 'auto' | undefined): boolean {
   // 'auto' and undefined: the build without threads, everywhere.
   return threads === true;
@@ -706,11 +717,12 @@ export interface CdnArtifacts {
 export function cdnArtifacts(options: CdnOptions = {}): CdnArtifacts {
   const version = options.version ?? VERSION;
   const cdn = options.cdn ?? 'jsdelivr';
+  const enginePkg = wasmEnginePackage(options.threads);
   const base =
     cdn === 'jsdelivr'
-      ? `https://cdn.jsdelivr.net/npm/firebird-wasm@${version}/dist/wasm/`
+      ? `https://cdn.jsdelivr.net/npm/${enginePkg}@${version}/wasm/`
       : cdn === 'unpkg'
-        ? `https://unpkg.com/firebird-wasm@${version}/dist/wasm/`
+        ? `https://unpkg.com/${enginePkg}@${version}/wasm/`
         : cdn.endsWith('/') ? cdn : `${cdn}/`;
   return {
     glueUrl: base + wasmGlueFile(options.threads),
@@ -760,20 +772,34 @@ type ModuleFactory = ((opts?: Record<string, unknown>) => Promise<FirebirdWasmMo
 async function resolveFactory(glueFile: string): Promise<ModuleFactory> {
   // Node.js environment
   if (typeof globalThis !== 'undefined' && typeof (globalThis as Record<string, unknown>)['process'] !== 'undefined') {
+    const isSt = glueFile === 'firebird-embedded-st.js';
     try {
-      // Two literal requires, not one with the name in a template: a bundler
-      // resolves string literals (and marks these external), but turns a
-      // template into a glob over dist/wasm, .wasm files included.
-      const glue = glueFile === 'firebird-embedded-st.js'
+      // 1. Prefer the split optional engine package (`firebird-wasm-engine-st` / `-mt`).
+      //    Literal specifiers ending in `firebird-embedded(-st).js` match browser
+      //    bundler external globs (`*firebird-embedded*.js`).
+      const glue = isSt
         // eslint-disable-next-line @typescript-eslint/no-var-requires
-        ? require('../dist/wasm/firebird-embedded-st.js')
+        ? require('firebird-wasm-engine-st/wasm/firebird-embedded-st.js')
         // eslint-disable-next-line @typescript-eslint/no-var-requires
-        : require('../dist/wasm/firebird-embedded.js');
+        : require('firebird-wasm-engine-mt/wasm/firebird-embedded.js');
       return glue as ModuleFactory;
     } catch {
-      throw new Error(
-        `${glueFile} not found.  Run the WASM build first: packages/firebird-wasm/wasm/build.sh`,
-      );
+      try {
+        // 2. Fallback to local `dist/wasm/` (monorepo dev build before staging).
+        const glue = isSt
+          // eslint-disable-next-line @typescript-eslint/no-var-requires
+          ? require('../dist/wasm/firebird-embedded-st.js')
+          // eslint-disable-next-line @typescript-eslint/no-var-requires
+          : require('../dist/wasm/firebird-embedded.js');
+        return glue as ModuleFactory;
+      } catch {
+        const pkgHint = isSt
+          ? 'Install firebird-wasm-engine-st (included in optionalDependencies unless --omit=optional was passed)'
+          : 'Install the optional threaded engine (`npm install firebird-wasm-engine-mt`)';
+        throw new Error(
+          `${glueFile} not found.  ${pkgHint}, or run the WASM build: packages/firebird-wasm/wasm/build.sh`,
+        );
+      }
     }
   }
 

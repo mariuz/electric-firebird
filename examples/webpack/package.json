@@ -9,6 +9,10 @@
   "dependencies": {
     "firebird-wasm": "file:../../packages/firebird-wasm"
   },
+  "optionalDependencies": {
+    "firebird-wasm-engine-st": "file:../../packages/firebird-wasm-engine-st",
+    "firebird-wasm-engine-mt": "file:../../packages/firebird-wasm-engine-mt"
+  },
   "devDependencies": {
     "webpack": "5.112.0",
     "webpack-cli": "6.0.1"

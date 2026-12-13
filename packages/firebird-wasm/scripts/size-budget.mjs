@@ -22,12 +22,10 @@ const WASM_DIR = path.join(PKG_DIR, 'dist/wasm');
 const MB = 1024 * 1024;
 
 function locateWasmArtifact(file) {
-  const inMain = path.join(WASM_DIR, file);
-  if (fs.existsSync(inMain)) return inMain;
   const optPkg = file.includes('-st.') ? 'firebird-wasm-engine-st' : 'firebird-wasm-engine-mt';
-  const inWorkspacePkg = path.join(REPO_DIR, 'packages', optPkg, file);
+  const inWorkspacePkg = path.join(REPO_DIR, 'packages', optPkg, 'wasm', file);
   if (fs.existsSync(inWorkspacePkg)) return inWorkspacePkg;
-  return inMain;
+  return path.join(WASM_DIR, file);
 }
 
 const BUDGETS = {
@@ -38,11 +36,15 @@ const BUDGETS = {
 };
 
 const PACKAGE_BUDGET = {
-  unpackedBytes: 34.0 * MB,
-  packedGzipBytes: 9.8 * MB,
+  // Core `firebird-wasm` package now excludes `dist/wasm/**` (M40 optional engine split):
+  // shrunk from 8.70 MB packed / 29.15 MB unpacked down to ~1.85 MB packed / ~9.17 MB unpacked!
+  unpackedBytes: 12.0 * MB,
+  packedGzipBytes: 2.5 * MB,
 };
 
 function collectPublishedFiles(pkgDir) {
+  const pkgJson = JSON.parse(fs.readFileSync(path.join(pkgDir, 'package.json'), 'utf8'));
+  const excludesWasm = Array.isArray(pkgJson.files) && pkgJson.files.includes('!dist/wasm/**');
   const acc = [];
   const topFiles = ['package.json', 'README.md', 'CHANGELOG.md', 'LICENSE'];
   for (const f of topFiles) {
@@ -55,6 +57,9 @@ function collectPublishedFiles(pkgDir) {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
         if (entry.name === '__tests__') continue;
+        if (excludesWasm && entry.name === 'wasm' && path.dirname(full) === path.join(pkgDir, 'dist')) {
+          continue;
+        }
         walkDist(full);
       } else if (entry.isFile()) {
         if (entry.name.endsWith('.map') || entry.name.startsWith('.tsbuildinfo')) continue;

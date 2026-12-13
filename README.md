@@ -8,7 +8,9 @@ This monorepo contains:
 
 | Package | Description |
 |---------|-------------|
-| [`packages/firebird-wasm`](./packages/firebird-wasm) | TypeScript library (dual ESM + CJS) — PGlite-style async API for Firebird |
+| [`packages/firebird-wasm`](./packages/firebird-wasm) | TypeScript library (dual ESM + CJS, ~1.8 MB slim core) — PGlite-style async API for Firebird |
+| [`packages/firebird-wasm-engine-st`](./packages/firebird-wasm-engine-st) | Default single-threaded Firebird WASM binary (`optionalDependencies` — zero COOP/COEP needed) |
+| [`packages/firebird-wasm-engine-mt`](./packages/firebird-wasm-engine-mt) | Optional multi-threaded (`-pthread` / `SharedArrayBuffer`) Firebird WASM binary for preemptive timeouts |
 | [`examples`](./examples) | Copy-pasteable starter apps (Vite, Webpack, ElectricSQL, Local-First Sync, Hybrid RAG + Lakehouse, `pgwire` + GraphQL Server) |
 | [`e2e`](./e2e) | Playwright end-to-end browser & demo test suites |
 | [`demo`](./demo) | Interactive SQL Console & 32-scenario Replication Simulator published to GitHub Pages |
@@ -27,7 +29,9 @@ For release notes, see [ANNOUNCEMENT.md](./ANNOUNCEMENT.md) and [CHANGELOG.md](.
 npm install firebird-wasm
 ```
 
-The compiled WASM engine (`firebird-embedded-st.wasm` and `firebird-embedded.wasm`) ships in the package with dual ESM + CommonJS exports, so nothing needs building.
+`firebird-wasm` pulls the default single-threaded WASM engine (`firebird-wasm-engine-st`) automatically via `optionalDependencies`, so nothing needs building.
+- **Slim Node-only or CDN-only install (no `.wasm` downloaded):** `npm install firebird-wasm --omit=optional`
+- **Opt-in multi-threaded (`SharedArrayBuffer` / `-pthread`) build:** `npm install firebird-wasm firebird-wasm-engine-mt`
 
 ### Isomorphic `openDatabase(uri)` + Explicit Resource Management & One-Liner Sync
 

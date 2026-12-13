@@ -2328,6 +2328,31 @@ Next-horizon improvements across **Replication**, **Speed & Performance**, **Int
 
 ---
 
+### M40 — Optional WASM Engine Packages (`firebird-wasm-engine-st` & `firebird-wasm-engine-mt`) & 79%-Smaller Slim Core
+
+- [x] **1. Split single-threaded and multi-threaded WASM engines into dedicated workspace packages (`packages/firebird-wasm-engine-st`, `packages/firebird-wasm-engine-mt`).**
+      Package `firebird-embedded-st.{js,wasm}` in `firebird-wasm-engine-st` and `firebird-embedded.{js,wasm}` in `firebird-wasm-engine-mt` with typed
+      metadata (`variant`, `threads`, `gluePath`, `wasmPath`, `loadFactory()`), `prepublishOnly` integrity checks, and automatic `scripts/stage-engines.mjs`
+      version/binary synchronization during `npm run build`.
+- [x] **2. Slim `firebird-wasm` core tarball (`!dist/wasm/**`, `8.70 MB` → `~1.85 MB` packed) with zero-config `optionalDependencies`.**
+      Exclude `dist/wasm/**` from `firebird-wasm`'s published `"files"`, declare `firebird-wasm-engine-st` in `optionalDependencies` so `npm install firebird-wasm`
+      continues to work out of the box while saving `~3.47 MB` compressed (`~10 MB` unpacked) on every default install, support zero-WASM slim installs via
+      `npm install firebird-wasm --omit=optional`, and expose `firebird-wasm-engine-mt` as an optional peer dependency for COOP/COEP pthreads consumers.
+- [x] **3. Dual-mode CJS + ESM engine resolution & split-package CDN URLs (`wasmEnginePackage()`, `cdnArtifacts()`).**
+      Update `wasm-loader.ts` and `scripts/build-esm.mjs` to resolve `firebird-wasm-engine-st` / `firebird-wasm-engine-mt` first (with seamless fallback to
+      local `dist/wasm/` in monorepo development and bundler-safe `@vite-ignore` / `webpackIgnore` hints), export `wasmEnginePackage()`, and point
+      `cdnArtifacts()` at `cdn.jsdelivr.net/npm/firebird-wasm-engine-{st,mt}@<version>/wasm/` and `unpkg.com`.
+- [x] **4. Multi-package OIDC release pipeline, `2.50 MB` core tarball budget & bundler example updates.**
+      Tighten `scripts/size-budget.mjs` to enforce `<= 2.50 MB` packed / `<= 12.00 MB` unpacked on `firebird-wasm` (`79%` reduction from `8.70 MB`),
+      enforce version-lock & `!dist/wasm/**` invariants in `scripts/check-publish.mjs`, update `examples/{vite,webpack,electric}/copy-engine.mjs` to
+      resolve split engine packages, and update `.github/workflows/build-wasm.yml` (`publish-npm` & `verify-npm`) to publish and smoke-test both
+      standard and `--omit=optional` installs.
+- [x] **5. End-to-end split-package integration tests (`m40-features.test.ts`) & documentation (`README.md`, `docs/builds.md`, `docs/releasing.md`).**
+      Verify CJS & ESM loading from `firebird-wasm-engine-st` and `firebird-wasm-engine-mt`, `wasmEnginePackage()`, `cdnArtifacts()`, `< 2.50 MB` slim core
+      footprint, `check-publish.mjs` multi-package validation, and keep every non-test `.ts` file strictly `< 1,000` lines.
+
+---
+
 ## 5. Test coverage added alongside this review
 
 `src/browser/` was excluded from Jest and had no browser tests.  It now has 73

@@ -166,7 +166,7 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node scripts/build-esm.mjs",
+    "build": "tsc -p tsconfig.build.json && node scripts/build-esm.mjs && node scripts/stage-engines.mjs",
     "build:wasm": "bash wasm/build.sh",
     "test": "vitest run",
     "bench": "node bench/decode-bench.js",
@@ -201,6 +201,7 @@
     "@tanstack/db": ">=0.1",
     "@tanstack/query-core": ">=5.0",
     "drizzle-orm": ">=0.30",
+    "firebird-wasm-engine-mt": ">=0.30.1",
     "kysely": ">=0.27",
     "react": ">=18",
     "rxdb": ">=15.0",
@@ -238,6 +239,9 @@
     },
     "drizzle-orm": {
       "optional": true
+    },
+    "firebird-wasm-engine-mt": {
+      "optional": true
     }
   },
   "devDependencies": {
@@ -270,6 +274,7 @@
   },
   "files": [
     "dist",
+    "!dist/wasm/**",
     "!dist/**/*.map",
     "!dist/.tsbuildinfo*",
     "README.md",
@@ -277,6 +282,7 @@
     "LICENSE"
   ],
   "optionalDependencies": {
+    "firebird-wasm-engine-st": "0.30.1",
     "node-firebird-driver-native": "^3.5.0"
   },
   "publishConfig": {
