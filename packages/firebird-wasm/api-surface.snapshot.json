@@ -12662,7 +12662,7 @@
         },
         "VERSION": {
           "kind": "variable",
-          "signature": "\"0.30.1\""
+          "signature": "string"
         },
         "ViewSchemaInfo": {
           "kind": "interface",
@@ -26359,7 +26359,7 @@
         },
         "VERSION": {
           "kind": "variable",
-          "signature": "\"0.30.1\""
+          "signature": "string"
         },
         "VFSMetadata": {
           "kind": "interface",

@@ -184,7 +184,7 @@ PnP. It is now a direct dependency.
 
 ### One-Time Trusted Publisher Configuration on npmjs.com
 
-Register the same GitHub Actions Trusted Publisher entry on `npmjs.com` for **`firebird-wasm`**, **`firebird-wasm-engine-st`**, and **`firebird-wasm-engine-mt`** (note: for the very first `0.x`/`1.0` publish of a brand-new package name on npm, initialize `firebird-wasm-engine-st` and `firebird-wasm-engine-mt` once with `npm publish --access public` locally or `npm trust github <pkg> --repo mariuz/electric-firebird --file build-wasm.yml --yes`):
+Register the same GitHub Actions Trusted Publisher entry on `npmjs.com` for **`firebird-wasm`**, **`firebird-wasm-engine-st`**, and **`firebird-wasm-engine-mt`** (note: for the very first publish of a brand-new package name on npm, initialize `firebird-wasm-engine-st` and `firebird-wasm-engine-mt` once with `npm publish --access public` locally, then run `npm trust github <pkg> --repo mariuz/electric-firebird --file build-wasm.yml --allow-publish --yes` with `npm@latest`):
 
 - **Organization or user:** `mariuz`
 - **Repository:** `electric-firebird`

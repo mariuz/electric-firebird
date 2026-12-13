@@ -13,7 +13,26 @@ import { fileURLToPath } from 'node:url';
 
 const coreDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const packagesDir = path.resolve(coreDir, '..');
-const corePkg = JSON.parse(fs.readFileSync(path.join(coreDir, 'package.json'), 'utf8'));
+const corePkgPath = path.join(coreDir, 'package.json');
+const corePkg = JSON.parse(fs.readFileSync(corePkgPath, 'utf8'));
+let coreUpdated = false;
+if (corePkg.optionalDependencies?.['firebird-wasm-engine-st'] !== corePkg.version) {
+  corePkg.optionalDependencies = {
+    ...corePkg.optionalDependencies,
+    'firebird-wasm-engine-st': corePkg.version,
+  };
+  coreUpdated = true;
+}
+if (corePkg.peerDependencies?.['firebird-wasm-engine-mt'] !== corePkg.version) {
+  corePkg.peerDependencies = {
+    ...corePkg.peerDependencies,
+    'firebird-wasm-engine-mt': corePkg.version,
+  };
+  coreUpdated = true;
+}
+if (coreUpdated) {
+  fs.writeFileSync(corePkgPath, JSON.stringify(corePkg, null, 2) + '\n', 'utf8');
+}
 const srcWasmDir = path.join(coreDir, 'dist/wasm');
 const licenseSrc = path.join(coreDir, 'LICENSE');
 

@@ -1,3 +1,5 @@
+import * as fs from 'fs';
+import * as path from 'path';
 import { allocString, loadFirebirdWasm } from '../wasm-loader';
 import type { FirebirdWasmModule } from '../wasm-loader';
 import { hasWasmEngine } from './helpers/engine';

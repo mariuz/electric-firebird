@@ -10,7 +10,7 @@
     "check:suites": "node scripts/check-suite-coverage.mjs"
   },
   "dependencies": {
-    "firebird-wasm": "*"
+    "firebird-wasm": ">=0.0.0-0"
   },
   "devDependencies": {
     "@electric-sql/client": "^1.5.28",

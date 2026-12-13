@@ -1,6 +1,6 @@
 {
   "name": "firebird-wasm-engine-st",
-  "version": "0.30.1",
+  "version": "1.0.0-rc.1",
   "description": "Single-threaded Firebird WebAssembly engine binary for firebird-wasm (runs in every browser and Node.js without COOP/COEP headers)",
   "license": "Apache-2.0",
   "author": "mariuz",
