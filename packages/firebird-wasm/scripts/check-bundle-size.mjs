@@ -11,7 +11,7 @@
  * 3. Both ESM `import()` and CJS `require()` execute queries against WASM.
  */
 
-import { build } from 'esbuild';
+import { build, stop as stopEsbuild } from 'esbuild';
 import { createRequire } from 'node:module';
 import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -133,6 +133,7 @@ export async function checkBundlesAndDualExports({ quiet = false } = {}) {
     console.log('dual module smoke: ESM import() + CJS require() verified against WASM engine');
   }
 
+  stopEsbuild();
   return { ok: problems.length === 0, problems, rows };
 }
 

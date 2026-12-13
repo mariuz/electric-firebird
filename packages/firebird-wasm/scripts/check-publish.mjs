@@ -97,6 +97,12 @@ if (problems.length === 0) {
   if (!bundleCheck.ok) {
     for (const p of bundleCheck.problems) problems.push(p);
   }
+
+  const { checkApiSurface } = await import('./check-api-surface.mjs');
+  const apiCheck = await checkApiSurface({ quiet: true });
+  if (!apiCheck.ok) {
+    for (const p of apiCheck.problems) problems.push(p);
+  }
 }
 
 if (problems.length > 0) {

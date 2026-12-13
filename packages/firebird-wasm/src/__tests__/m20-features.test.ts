@@ -69,9 +69,7 @@ import {
 import * as reactAdapter from '../react';
 import * as vueAdapter from '../vue';
 
-const HAS_ST_WASM = fs.existsSync(
-  path.resolve(__dirname, '../../dist/wasm/firebird-embedded-st.js'),
-);
+import { itWithEngine } from './helpers/engine';
 
 /** Create an in-memory duplex Worker pair connecting `WorkerTransport` <-> `serveEngine` and counting requests. */
 function createInstrumentedWorkerPair(backend: DirectTransport): {
@@ -205,7 +203,7 @@ describe('M20 Item 1: Binary/Page-Diff Replica Bootstrap & S3/R2 Object-Store WA
     expect(seenAuthHeaders.every((h) => h.startsWith('AWS4-HMAC-SHA256 '))).toBe(true);
   });
 
-  it.skipIf(!HAS_ST_WASM)(
+  itWithEngine(
     'bootstraps replicas via gzipped binary-image & page-diff strategies and continues live sync on real WASM',
     async () => {
       const primary = new FirebirdBrowser('memory://m20-boot-primary', {
@@ -292,7 +290,7 @@ describe('M20 Item 1: Binary/Page-Diff Replica Bootstrap & S3/R2 Object-Store WA
     },
   );
 
-  it.skipIf(!HAS_ST_WASM)(
+  itWithEngine(
     'ships binary checkpoints + AES-256-GCM WAL segments to object storage, tails read replicas, and restores PITR to exact LSN',
     async () => {
       const primary = new FirebirdBrowser('memory://m20-wal-primary', {
@@ -433,7 +431,7 @@ describe('M20 Item 2: Binary Wire Params ("FBP\\x01" / "FBP\\x02") & db.pipeline
     ]);
   });
 
-  it.skipIf(!HAS_ST_WASM)(
+  itWithEngine(
     'executes heterogeneous transactional db.pipeline() across WorkerTransport in 1 postMessage round-trip and rolls back on error',
     async () => {
       const direct = new DirectTransport({ threads: false });
@@ -573,7 +571,7 @@ describe('M20 Item 3: Incremental Row-Delta & Columnar Live Queries', () => {
     ]);
   });
 
-  it.skipIf(!HAS_ST_WASM)(
+  itWithEngine(
     'drives db.liveIncremental() and db.liveColumnar() on real Firebird WASM',
     async () => {
       const db = new FirebirdBrowser('memory://m20-live-inc', {

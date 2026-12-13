@@ -44,22 +44,25 @@ cd e2e
 FIREBIRD_PASSWORD=masterkey npx playwright test
 ```
 
-**A test that needs the WASM engine skips itself where there is none.** CI's unit-test job
-(Build & Unit Tests) builds no engine, so a test that opens a `FirebirdBrowser`, or calls anything
-that does, fails there with `firebird-embedded-st.js not found` unless it's guarded the way the
-feature files are:
+**A test that needs the WASM engine uses the shared engine harness.** CI's unit-test job
+(Build & Unit Tests) builds no engine, so any test that opens `FirebirdBrowser`, `openDatabase()`,
+or `DirectTransport` uses `itWithEngine` / `describeWithEngine` from
+`src/__tests__/helpers/engine.ts`:
 
 ```ts
-import { existsSync as wasmFileExists } from 'node:fs';
-import { resolve as resolveWasmPath } from 'node:path';
+import { describeWithEngine, itWithEngine } from './helpers/engine';
 
-const HAS_ST_WASM = wasmFileExists(resolveWasmPath(__dirname, '../../dist/wasm/firebird-embedded-st.js'));
+itWithEngine('does something with the engine', async () => { … });
 
-it.skipIf(!HAS_ST_WASM)('does something with the engine', async () => { … });
+// Or for an entire suite (use `.mt` when testing the threaded build specifically):
+describeWithEngine('my engine feature', () => { … });
 ```
 
+- When no engine is built (as in `CI` → *Build & Unit Tests*), `itWithEngine` and `describeWithEngine` skip cleanly.
+- When `FB_REQUIRE_ENGINE=1` is set (as in `Build WASM` and `Build Firebird 5.0 LTS WASM`), a missing engine fails immediately so engine suites can never pass by silently skipping.
+- `src/__tests__/engine-harness-guard.test.ts` checks every `mNN-*.test.ts` file automatically and fails CI if a new milestone suite omits `./helpers/engine` or hand-rolls a path check.
+
 Tests that need no engine (codecs, parsers, pure functions) stay plain `it` and run everywhere.
-To check a new file, run it once without `dist/wasm/`: what fails there needs the guard.
 
 ### 5. Run the decode benchmark
 

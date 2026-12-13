@@ -12,8 +12,6 @@
  * attach.
  */
 
-import * as fs from 'fs';
-import * as path from 'path';
 import { loadFirebirdWasm, allocString, lastError, hasSharedHeap, wasmGlueFile } from '../wasm-loader';
 import type { FirebirdWasmModule } from '../wasm-loader';
 import { FirebirdBrowser } from '../browser/firebird-browser';
@@ -34,8 +32,8 @@ import {
   ENCRYPTED_PAGE_OVERHEAD,
 } from '../browser/page-crypto';
 
-const ST_JS_PATH = path.resolve(__dirname, '../../dist/wasm/firebird-embedded-st.js');
-const hasSingleThread = fs.existsSync(ST_JS_PATH);
+import { assertEngineRequirement } from './helpers/engine';
+const hasSingleThread = assertEngineRequirement('st');
 
 describe('wasmGlueFile', () => {
   it('names each build, and picks the one without threads by default', () => {

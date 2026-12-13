@@ -40,12 +40,8 @@ import {
 import { runCli } from '../cli';
 import type { ReplicableDatabase } from '../replication';
 
-import { existsSync as wasmFileExists } from 'node:fs';
-import { resolve as resolveWasmPath } from 'node:path';
 
-// The engine's tests need the no-threads WASM build (packages/firebird-wasm/wasm/build.sh); without
-// it, as in CI's unit-test job, they are skipped, as in m18–m20.
-const HAS_ST_WASM = wasmFileExists(resolveWasmPath(__dirname, '../../dist/wasm/firebird-embedded-st.js'));
+import { itWithEngine } from './helpers/engine';
 
 function createInProcessWorkerPair(): {
   workerTransport: WorkerTransport;
@@ -108,7 +104,7 @@ describe('M21 Item 1: Read/Write Replica Router & Object-Store Checkpoint Rotati
     expect(isReadOnlySqlStatement('UPDATE users SET name = ? WHERE id = ?')).toBe(false);
   });
 
-  it.skipIf(!HAS_ST_WASM)(
+  itWithEngine(
     'routes writes to primary, enforces causal read-your-writes fencing across replicas, falls back on lag timeout, and auto-promotes on primary outage',
     async () => {
       const primary = await openDatabase('memory://m21_router_primary');
@@ -199,7 +195,7 @@ describe('M21 Item 1: Read/Write Replica Router & Object-Store Checkpoint Rotati
     30_000,
   );
 
-  it.skipIf(!HAS_ST_WASM)(
+  itWithEngine(
     'rotates checkpoints automatically every N WAL segments and prunes superseded object-store segments',
     async () => {
       const db = await openDatabase('memory://m21_wal_rotate');
@@ -263,7 +259,7 @@ describe('M21 Item 1: Read/Write Replica Router & Object-Store Checkpoint Rotati
 });
 
 describe('M21 Item 2: Streaming Columnar / Arrow IPC Cursors & db.preparePipeline()', () => {
-  it.skipIf(!HAS_ST_WASM)(
+  itWithEngine(
     'streams bounded ColumnarQueryResult chunks and multi-batch Apache Arrow IPC V5 streams',
     async () => {
       const db = await openDatabase('memory://m21_arrow_stream');
@@ -336,7 +332,7 @@ describe('M21 Item 2: Streaming Columnar / Arrow IPC Cursors & db.preparePipelin
     25_000,
   );
 
-  it.skipIf(!HAS_ST_WASM)(
+  itWithEngine(
     'pre-compiles stmtHandles via db.preparePipeline() and executes in 1 Worker round-trip without SQL text',
     async () => {
       const { workerTransport, sentMessages } = createInProcessWorkerPair();
@@ -400,7 +396,7 @@ describe('M21 Item 2: Streaming Columnar / Arrow IPC Cursors & db.preparePipelin
 });
 
 describe('M21 Item 3: Zero-Boilerplate Typed Table & Upsert API (db.table<T>())', () => {
-  it.skipIf(!HAS_ST_WASM)(
+  itWithEngine(
     'supports typed insert, insertMany, get, upsert, upsertMany, keyset findPage, update, delete, and liveIncremental',
     async () => {
       const db = await openDatabase('memory://m21_table_api');
@@ -500,7 +496,7 @@ describe('M21 Item 3: Zero-Boilerplate Typed Table & Upsert API (db.table<T>())'
 });
 
 describe('M21 Item 4 & 5: CLI sync / wal-ship / pitr-restore / bench & Modular Export Parity', () => {
-  it.skipIf(!HAS_ST_WASM)(
+  itWithEngine(
     'executes CLI sync, wal-ship, pitr-restore, and bench subcommands against local .fdb files',
     async () => {
       const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fb-m21-cli-'));

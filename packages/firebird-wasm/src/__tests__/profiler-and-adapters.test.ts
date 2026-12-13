@@ -5,8 +5,7 @@
  *   3. SolidJS Reactive Signal Adapter (`firebird-wasm/solid`)
  */
 
-import * as fs from 'fs';
-import * as path from 'path';
+import { describeWithEngine as describeWasm } from './helpers/engine';
 import { FirebirdBrowser } from '../browser/firebird-browser';
 import { DirectTransport } from '../browser/engine-transport';
 import { QueryProfiler } from '../browser/profiler';
@@ -29,13 +28,6 @@ import {
 import type { QueryableDatabase, QueryState } from '../frameworks/query-store';
 import type { LiveQuery, LiveQueryOptions } from '../browser/firebird-browser';
 import type { QueryParams, QueryProfileEvent, QueryResult, Row } from '../types';
-
-const ST_JS_PATH = path.resolve(
-  __dirname,
-  '../../dist/wasm/firebird-embedded-st.js',
-);
-const hasSingleWasm = fs.existsSync(ST_JS_PATH);
-const describeWasm = hasSingleWasm ? describe : describe.skip;
 
 function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));

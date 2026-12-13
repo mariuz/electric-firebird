@@ -8,8 +8,7 @@
  * whoever called `loadFirebirdWasm` still owns it.
  */
 
-import * as fs from 'fs';
-import * as path from 'path';
+import { assertEngineRequirement, hasWasmEngine } from './helpers/engine';
 import {
   loadFirebirdWasm,
   disposeFirebirdWasm,
@@ -21,10 +20,15 @@ import {
 import { FirebirdBrowser } from '../browser/firebird-browser';
 import { DirectTransport } from '../browser/engine-transport';
 
-const VARIANTS = [
-  { name: 'with threads', threads: true, glue: 'firebird-embedded.js' },
-  { name: 'without threads', threads: false, glue: 'firebird-embedded-st.js' },
-].map((v) => ({ ...v, present: fs.existsSync(path.resolve(__dirname, '../../dist/wasm', v.glue)) }));
+const VARIANTS = (
+  [
+    { name: 'with threads', threads: true, variant: 'mt' as const },
+    { name: 'without threads', threads: false, variant: 'st' as const },
+  ] as const
+).map((v) => ({
+  ...v,
+  present: v.variant === 'st' ? assertEngineRequirement('st') : hasWasmEngine('mt'),
+}));
 
 for (const variant of VARIANTS) {
   (variant.present ? describe : describe.skip)(`disposing a module, ${variant.name}`, () => {

@@ -83,9 +83,7 @@ import {
 } from '../shared-driver-ops';
 import { runCli, inspectChangelogBuffer } from '../cli';
 
-const HAS_ST_WASM = fs.existsSync(
-  path.resolve(__dirname, '../../dist/wasm/firebird-embedded-st.js'),
-);
+import { itWithEngine } from './helpers/engine';
 
 /** Create an in-memory duplex WebRTC `RTCDataChannel` pair with configurable backpressure. */
 function createDuplexRtcDataChannelPair(options?: {
@@ -337,7 +335,7 @@ describe('M19 Item 1: Single-Thread Inline "FBCHANGELOG\\0" Emission & Native Sy
     expect(decoded.entries[2]!.operation).toBe('DELETE');
   });
 
-  it.skipIf(!HAS_ST_WASM)(
+  itWithEngine(
     'flushes inline FBCHANGELOG\\0 segments and syncs primary <-> replica in mode: "native" via C++ IReplicator',
     async () => {
       const primary = new FirebirdBrowser('memory://m19_nat_primary', {
@@ -549,7 +547,7 @@ describe('M19 Item 2: Columnar Result Buffers & Apache Arrow IPC Streaming', () 
     expect(decodedIpc.toRows()).toEqual(colRes.toRows());
   });
 
-  it.skipIf(!HAS_ST_WASM)(
+  itWithEngine(
     'executes db.queryColumnar(), tx.queryColumnar(), and db.queryArrow() on real Firebird WASM across all 6 vector kinds',
     async () => {
       await using db = await openDatabase('memory://m19_columnar', {
@@ -689,7 +687,7 @@ describe('M19 Item 3: WebRTC DataChannel Sync & Resilient Auto-Reconnecting Tran
     expect(() => assembler.pushChunk(badFrames[0]!)).toThrow(/CRC-32 mismatch/i);
   });
 
-  it.skipIf(!HAS_ST_WASM)(
+  itWithEngine(
     'replicates >64 KB snapshots, live changes, and FBCHANGELOG\\0 segments over WebRTC DataChannels with backpressure + db.syncWith()',
     async () => {
       const peerA = new FirebirdBrowser('memory://m19_rtc_a', {
@@ -814,7 +812,7 @@ describe('M19 Item 3: WebRTC DataChannel Sync & Resilient Auto-Reconnecting Tran
     },
   );
 
-  it.skipIf(!HAS_ST_WASM)(
+  itWithEngine(
     'auto-reconnects WebSocket peers with backoff + offline queue flush, and resumes chunked HTTP snapshots after transient 503 failures',
     async () => {
       // Deterministic exponential backoff check
@@ -1106,7 +1104,7 @@ describe('M19 Item 4: Standard Schema v1 Validation & Typed SQL Helpers', () => 
     });
   });
 
-  it.skipIf(!HAS_ST_WASM)(
+  itWithEngine(
     'integrates StandardSchemaV1 + createTypedSql<DB>() on queries, prepared statements, and replication DLQ quarantine',
     async () => {
       interface AppSchema {
@@ -1297,7 +1295,7 @@ describe('M19 Item 5: Shared Driver Operations, Barrel Parity & Developer CLI', 
     }
   });
 
-  it.skipIf(!HAS_ST_WASM)(
+  itWithEngine(
     'executes npx firebird-wasm CLI subcommands: migrate, query, codegen, dump, restore, inspect-changelog, and repl',
     async () => {
       const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fb-wasm-cli-'));

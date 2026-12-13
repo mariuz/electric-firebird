@@ -1,6 +1,8 @@
 /**
  * firebird-wasm/browser – Browser entry point.
  *
+ * @stability stable
+ *
  * Re-exports the browser-specific FirebirdBrowser class together with the
  * shared types so that browser consumers can import from a single path:
  *

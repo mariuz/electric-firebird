@@ -50,15 +50,11 @@ import {
 import * as reactExports from '../react';
 import * as vueExports from '../vue';
 
-import { existsSync as wasmFileExists } from 'node:fs';
-import { resolve as resolveWasmPath } from 'node:path';
 
-// The engine's tests need the no-threads WASM build (packages/firebird-wasm/wasm/build.sh); without
-// it, as in CI's unit-test job, they are skipped, as in m18–m20.
-const HAS_ST_WASM = wasmFileExists(resolveWasmPath(__dirname, '../../dist/wasm/firebird-embedded-st.js'));
+import { itWithEngine } from './helpers/engine';
 
 describe('M22 Item 1: Multi-Tenant Partitioned Replication Slices & Tenant Isolation Guard', () => {
-  it.skipIf(!HAS_ST_WASM)('bootstraps tenant-scoped tables in parallel + shared reference tables and blocks cross-tenant or shared-table pushes', async () => {
+  itWithEngine('bootstraps tenant-scoped tables in parallel + shared reference tables and blocks cross-tenant or shared-table pushes', async () => {
     const primary = new FirebirdBrowser('memory://m22_tenant_primary', {
       threads: false,
     });
@@ -186,7 +182,7 @@ describe('M22 Item 1: Multi-Tenant Partitioned Replication Slices & Tenant Isola
     }
   });
 
-  it.skipIf(!HAS_ST_WASM)('enforces HTTP 403 and WebSocket repl_error 403 on inbound tenant isolation violations', async () => {
+  itWithEngine('enforces HTTP 403 and WebSocket repl_error 403 on inbound tenant isolation violations', async () => {
     const db = new FirebirdBrowser('memory://m22_http_ws_guard', { threads: false });
     try {
       await db.execute(
@@ -318,7 +314,7 @@ describe('M22 Item 1: Multi-Tenant Partitioned Replication Slices & Tenant Isola
 });
 
 describe('M22 Item 2: Zero-Copy Apache Arrow IPC Ingestion & Cached db.table<T>()', () => {
-  it.skipIf(!HAS_ST_WASM)('ingests Arrow IPC bytes, multi-batch ReadableStreams & upserts via FBP\\x02 wire batches + DDL auto-creation', async () => {
+  itWithEngine('ingests Arrow IPC bytes, multi-batch ReadableStreams & upserts via FBP\\x02 wire batches + DDL auto-creation', async () => {
     const srcDb = new FirebirdBrowser('memory://m22_arrow_src', { threads: false });
     const dstDb = new FirebirdBrowser('memory://m22_arrow_dst', { threads: false });
 
@@ -392,7 +388,7 @@ describe('M22 Item 2: Zero-Copy Apache Arrow IPC Ingestion & Cached db.table<T>(
     }
   });
 
-  it.skipIf(!HAS_ST_WASM)('reuses cached PreparedStatement handles in db.table<T>() with bounded LRU eviction', async () => {
+  itWithEngine('reuses cached PreparedStatement handles in db.table<T>() with bounded LRU eviction', async () => {
     const db = new FirebirdBrowser('memory://m22_table_lru', { threads: false });
     try {
       await db.execute(
@@ -433,7 +429,7 @@ describe('M22 Item 2: Zero-Copy Apache Arrow IPC Ingestion & Cached db.table<T>(
 });
 
 describe('M22 Item 3: Optimistic Local-First Mutation Store & Framework Table Hooks', () => {
-  it.skipIf(!HAS_ST_WASM)('applies optimistic mutations immediately, reverts manually, and rolls back automatically on remote failure', async () => {
+  itWithEngine('applies optimistic mutations immediately, reverts manually, and rolls back automatically on remote failure', async () => {
     const db = new FirebirdBrowser('memory://m22_optimistic', { threads: false });
     try {
       await db.execute(
@@ -507,7 +503,7 @@ describe('M22 Item 3: Optimistic Local-First Mutation Store & Framework Table Ho
     }
   });
 
-  it.skipIf(!HAS_ST_WASM)('exposes reactive table & optimistic hooks across Svelte, Solid, React, and Vue adapters', async () => {
+  itWithEngine('exposes reactive table & optimistic hooks across Svelte, Solid, React, and Vue adapters', async () => {
     expect(typeof reactExports.useTable).toBe('function');
     expect(typeof reactExports.useOptimisticMutation).toBe('function');
     expect(typeof vueExports.useTable).toBe('function');
@@ -555,7 +551,7 @@ describe('M22 Item 3: Optimistic Local-First Mutation Store & Framework Table Ho
 });
 
 describe('M22 Item 4: CLI serve-sync HTTP/SSE & Arrow IPC Server', () => {
-  it.skipIf(!HAS_ST_WASM)('serves HTTP replication, /health, GET/POST /arrow, API key auth, and tenant isolation over node:http', async () => {
+  itWithEngine('serves HTTP replication, /health, GET/POST /arrow, API key auth, and tenant isolation over node:http', async () => {
     const serverDb = await openDatabase('memory://m22_cli_srv', { backend: 'wasm' });
     await serverDb.execute(
       'CREATE TABLE METRICS (ID INTEGER NOT NULL PRIMARY KEY, TENANT_ID VARCHAR(32) NOT NULL, VAL DOUBLE PRECISION)',

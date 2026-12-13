@@ -122,27 +122,27 @@ Rather than shipping only a bare SQL wrapper, `firebird-wasm` provides tree-shak
 
 ## Subpath exports
 
-Every subpath ships dual ESM (`import`) and CommonJS (`require`) builds with TypeScript `.d.ts` definitions:
+Every subpath ships dual ESM (`import`) and CommonJS (`require`) builds with TypeScript `.d.ts` definitions and an explicit stability tier (see [docs/api-stability.md](./docs/api-stability.md)):
 
-| Import | Description |
-|--------|-------------|
-| `firebird-wasm` | `openDatabase`, `FirebirdLite`, `FirebirdError` — Node.js native/WASM unified entry + shared modules |
-| `firebird-wasm/browser` | `openDatabase`, `FirebirdBrowser`, `DirectTransport`, `WorkerTransport`, `IndexedDBVFS`, `OPFSVFS`, snapshots & encryption |
-| `firebird-wasm/browser/worker-entry` | Dedicated Web Worker entry point for the WASM engine |
-| `firebird-wasm/react` · `/vue` · `/svelte` · `/solid` | Reactive hooks & stores (`useLiveQuery`, `useTable`, `useSyncStatus`, `useOptimisticMutation`, `useUndoRedo`, `usePresence`) |
-| `firebird-wasm/tanstack` · `/tanstack-db` | TanStack Query options & TanStack DB sync collections + live differential joins |
-| `firebird-wasm/rxdb` · `/replicache` | RxDB storage adapter (`getRxStorageFirebird`) & Replicache Pull/Push v1 adapter (`createFirebirdReplicacheAdapter`) |
-| `firebird-wasm/electric` · `/electric-server` | ElectricSQL `/v1/shape` sync client (`syncShapeToTable`, `syncShapes`) & shape server (`createWasmShapeServer`) |
-| `firebird-wasm/pgwire` | PostgreSQL v3 wire server, `SCRAM-SHA-256`, TLS, `COPY`, `LISTEN`/`NOTIFY`, `pgoutput`, and `createPgWirePooler` |
-| `firebird-wasm/parquet` | Zero-dependency Apache Parquet (`PAR1`) columnar writer & predicate-pushdown reader (`writeParquet`, `readParquet`) |
-| `firebird-wasm/kysely` · `/drizzle` · `/prisma` | Type-safe SQL builders, Prisma driver adapter, and `generateKyselyTypes` / `generateDrizzleSchema` codegen |
-| `firebird-wasm/typeorm` · `/sequelize` · `/mikro-orm` · `/knex` | Full-featured Node & browser ORM drivers and connection pooling |
-| `firebird-wasm/vector` · `/fts` | Dense/sparse/quantized vector indexes (`HNSW`, `DiskANN`, `RaBitQ`), `GraphRAG`, BM25 FTS, and `hybridSearch` |
-| `firebird-wasm/columnar` · `/schema` | Zero-copy `FBR\x01` columnar + Apache Arrow IPC V5 codec & Standard Schema v1 validation |
-| `firebird-wasm/replication` | Logical & `"FBCHANGELOG\0"` replication, `syncDatabases`, S3/R2 SigV4 WAL PITR, `createReplicaRouter`, JWT/JWKS RLS |
-| `firebird-wasm/repl` · `/cli` | `<firebird-repl>` interactive SQL console element & `npx firebird-wasm` developer CLI |
+| Import | Stability | Description |
+|--------|-----------|-------------|
+| `firebird-wasm` | **Stable** | `openDatabase`, `FirebirdLite`, `FirebirdError` — Node.js native/WASM unified entry + shared modules |
+| `firebird-wasm/browser` | **Stable** | `openDatabase`, `FirebirdBrowser`, `DirectTransport`, `WorkerTransport`, `IndexedDBVFS`, `OPFSVFS`, snapshots & encryption |
+| `firebird-wasm/browser/worker-entry` | **Stable** | Dedicated Web Worker entry point for the WASM engine |
+| `firebird-wasm/react` · `/vue` · `/svelte` · `/solid` | **Stable** | Reactive hooks & stores (`useLiveQuery`, `useTable`, `useSyncStatus`, `useOptimisticMutation`, `useUndoRedo`, `usePresence`) |
+| `firebird-wasm/tanstack` · `/tanstack-db` | Beta | TanStack Query options & TanStack DB sync collections + live differential joins |
+| `firebird-wasm/rxdb` · `/replicache` | Beta / *Exp.* | RxDB storage adapter (`getRxStorageFirebird`, Beta) & Replicache Pull/Push v1 adapter (`createFirebirdReplicacheAdapter`, Experimental) |
+| `firebird-wasm/electric` · `/electric-server` | **Stable** / Beta | ElectricSQL `/v1/shape` sync client (`syncShapeToTable`, Stable) & shape server (`createWasmShapeServer`, Beta) |
+| `firebird-wasm/pgwire` | Beta | PostgreSQL v3 wire server, `SCRAM-SHA-256`, TLS, `COPY`, `LISTEN`/`NOTIFY`, `pgoutput`, and `createPgWirePooler` |
+| `firebird-wasm/parquet` | Beta | Zero-dependency Apache Parquet (`PAR1`) columnar writer & predicate-pushdown reader (`writeParquet`, `readParquet`) |
+| `firebird-wasm/kysely` · `/drizzle` · `/prisma` | **Stable** / Beta | Type-safe SQL builders (`kysely` & `drizzle` Stable), Prisma driver adapter (Beta), and schema codegen |
+| `firebird-wasm/knex` · `/typeorm` · `/sequelize` · `/mikro-orm` | Beta / *Exp.* | Knex.js dialect (Beta) and TypeORM / Sequelize / MikroORM drivers (Experimental) |
+| `firebird-wasm/vector` · `/fts` | Beta | Dense/sparse/quantized vector indexes (`HNSW`, `DiskANN`, `RaBitQ`), `GraphRAG`, BM25 FTS, and `hybridSearch` |
+| `firebird-wasm/columnar` · `/schema` | **Stable** | Zero-copy `FBR\x01` columnar + Apache Arrow IPC V5 codec & Standard Schema v1 validation |
+| `firebird-wasm/replication` | **Stable** | Logical & `"FBCHANGELOG\0"` replication, `syncDatabases`, S3/R2 SigV4 WAL PITR, `createReplicaRouter`, JWT/JWKS RLS |
+| `firebird-wasm/cli` · `/repl` | **Stable** / Beta | `npx firebird-wasm` developer CLI (Stable) & `<firebird-repl>` interactive SQL console element (Beta) |
 
-See [docs/integration.md](./docs/integration.md), [docs/replication.md](./docs/replication.md), [docs/builds.md](./docs/builds.md), [docs/benchmarks.md](./docs/benchmarks.md), and [docs/api.md](./docs/api.md).
+See [docs/api-stability.md](./docs/api-stability.md), [docs/integration.md](./docs/integration.md), [docs/replication.md](./docs/replication.md), [docs/builds.md](./docs/builds.md), [docs/benchmarks.md](./docs/benchmarks.md), and [docs/api.md](./docs/api.md).
 
 ---
 

@@ -16,6 +16,10 @@ on:
         required: false
         type: boolean
         default: false
+      dist_tag:
+        description: 'npm dist-tag override (e.g. next, beta, latest; defaults to next for prereleases and latest otherwise)'
+        required: false
+        default: ''
 
 jobs:
   build-wasm:
@@ -27,14 +31,14 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: true
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
 
       # The vendored SDK, not a separately installed one.  Building the engine
@@ -48,7 +52,7 @@ jobs:
             < packages/firebird-wasm/wasm/emsdk-version.txt)" >> "$GITHUB_OUTPUT"
 
       - name: Cache the Emscripten toolchain
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           # `upstream/` holds the downloaded clang and binaryen — around a
           # gigabyte, and identical for a given version.
@@ -87,7 +91,7 @@ jobs:
             build-essential cmake git libicu-dev icu-devtools
 
       - name: Cache native config
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             packages/firebird-wasm/wasm/build-native-config
@@ -136,7 +140,7 @@ jobs:
         run: npm run size -w packages/firebird-wasm
 
       - name: Upload WASM artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: firebird-wasm
           path: |
@@ -155,7 +159,19 @@ jobs:
         # is particular to the build without threads.
         env:
           FB_EXPECTED_ENGINE_PREFIX: '6.0.'
-        run: npx vitest run src/__tests__/wasm-integration.test.ts src/__tests__/wasm-single-thread.test.ts
+          FB_REQUIRE_ENGINE: '1'
+        run: npx vitest run src/__tests__/engine-harness-guard.test.ts src/__tests__/wasm-integration.test.ts src/__tests__/wasm-single-thread.test.ts
+
+      - name: Run standalone Node/WASM starter examples
+        env:
+          FB_REQUIRE_ENGINE: '1'
+        run: |
+          node examples/local-first-sync/index.mjs
+          node examples/hybrid-rag-lakehouse/index.mjs
+          node examples/pgwire-graphql-server/index.mjs --smoke
+
+      - name: Run WASM benchmark regression gate
+        run: node packages/firebird-wasm/scripts/run-benchmarks.mjs --json packages/firebird-wasm/bench-results/wasm-bench.json --check docs/benchmarks.baseline.json
 
       - name: Install Playwright browsers for WASM browser tests
         working-directory: e2e
@@ -241,7 +257,7 @@ jobs:
 
       - name: Upload demo Playwright report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report-demo
           path: e2e/playwright-report-demo/
@@ -249,7 +265,7 @@ jobs:
 
       - name: Upload WASM Playwright report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report-wasm
           path: e2e/playwright-report-wasm/
@@ -264,14 +280,14 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: true
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
 
       - name: Read the pinned Emscripten version
@@ -281,7 +297,7 @@ jobs:
             < packages/firebird-wasm/wasm/emsdk-version.txt)" >> "$GITHUB_OUTPUT"
 
       - name: Cache the Emscripten toolchain
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             third_party/emsdk/upstream
@@ -310,7 +326,7 @@ jobs:
             build-essential cmake git libicu-dev icu-devtools
 
       - name: Cache native config (v5.0-release)
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             packages/firebird-wasm/wasm/build-native-config
@@ -328,7 +344,7 @@ jobs:
         run: npm run build -w packages/firebird-wasm
 
       - name: Upload Firebird 5.0 LTS WASM artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: firebird-wasm-v5.0
           path: |
@@ -343,20 +359,21 @@ jobs:
         working-directory: packages/firebird-wasm
         env:
           FB_EXPECTED_ENGINE_PREFIX: '5.0.'
-        run: npx vitest run src/__tests__/wasm-integration.test.ts src/__tests__/wasm-single-thread.test.ts
+          FB_REQUIRE_ENGINE: '1'
+        run: npx vitest run src/__tests__/engine-harness-guard.test.ts src/__tests__/wasm-integration.test.ts src/__tests__/wasm-single-thread.test.ts
 
   # Attach the WASM modules to the GitHub release when a v* tag is pushed.
-  # Only runs after the build and its integration tests have passed.
+  # Only runs after BOTH Firebird 6 and Firebird 5.0 LTS WASM builds & tests pass.
   publish-release-assets:
     name: Attach WASM to GitHub release
     if: startsWith(github.ref, 'refs/tags/v') && inputs.publish_only != true
-    needs: build-wasm
+    needs: [build-wasm, build-wasm-v5]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
       - name: Download WASM artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: firebird-wasm
           path: wasm-dist
@@ -392,10 +409,14 @@ jobs:
       startsWith(github.ref, 'refs/tags/v') &&
       (
         inputs.publish_only == true ||
-        (needs.build-wasm.result == 'success' && needs.publish-release-assets.result == 'success')
+        (needs.build-wasm.result == 'success' && needs.build-wasm-v5.result == 'success' && needs.publish-release-assets.result == 'success')
       )
-    needs: [build-wasm, publish-release-assets]
+    needs: [build-wasm, build-wasm-v5, publish-release-assets]
     runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.check_version.outputs.version }}
+      dist_tag: ${{ steps.check_version.outputs.dist_tag }}
+      already_published: ${{ steps.check_version.outputs.already_published }}
     concurrency:
       group: npm-publish-firebird-wasm
       cancel-in-progress: false
@@ -405,10 +426,10 @@ jobs:
       id-token: write
     steps:
       - name: Checkout tagged commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node.js 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: 'npm'
@@ -420,6 +441,8 @@ jobs:
 
       - name: Verify tag matches package.json & check registry state
         id: check_version
+        env:
+          INPUT_DIST_TAG: ${{ inputs.dist_tag }}
         run: |
           set -euo pipefail
           TAG_VERSION="${GITHUB_REF_NAME#v}"
@@ -428,7 +451,9 @@ jobs:
             echo "::error::Tag ${GITHUB_REF_NAME} (${TAG_VERSION}) does not match packages/firebird-wasm/package.json (${PKG_VERSION})"
             exit 1
           fi
-          if [[ "$PKG_VERSION" == *-* ]]; then
+          if [ -n "${INPUT_DIST_TAG:-}" ]; then
+            DIST_TAG="$INPUT_DIST_TAG"
+          elif [[ "$PKG_VERSION" == *-* ]]; then
             DIST_TAG="next"
           else
             DIST_TAG="latest"
@@ -448,7 +473,7 @@ jobs:
 
       - name: Download WASM engine artifact (same run)
         if: steps.check_version.outputs.already_published != 'true' && inputs.publish_only != true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: firebird-wasm
           path: packages/firebird-wasm/dist/wasm
@@ -484,6 +509,7 @@ jobs:
           npm run build -w packages/firebird-wasm
           npm run size -w packages/firebird-wasm
           npm run check:bundle -w packages/firebird-wasm
+          npm run check:api -w packages/firebird-wasm
           node packages/firebird-wasm/scripts/check-publish.mjs
 
       # Trusted Publisher on npmjs.com: user `mariuz`, repo `electric-firebird`,
@@ -493,4 +519,73 @@ jobs:
         if: steps.check_version.outputs.already_published != 'true'
         working-directory: packages/firebird-wasm
         run: npm publish --access public --provenance --tag "${{ steps.check_version.outputs.dist_tag }}"
+
+  # Install the freshly published tarball from registry.npmjs.org into an empty
+  # temp directory and smoke-test CJS, ESM, CLI, live WASM SQL, and provenance.
+  verify-npm:
+    name: Post-publish npm smoke test
+    needs: publish-npm
+    if: needs.publish-npm.result == 'success' && needs.publish-npm.outputs.already_published != 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Upgrade npm
+        run: npm install -g npm@latest
+
+      - name: Wait for npm CDN propagation & verify published package
+        env:
+          PKG_VERSION: ${{ needs.publish-npm.outputs.version }}
+        run: |
+          set -euo pipefail
+          echo "Waiting for firebird-wasm@${PKG_VERSION} to propagate on registry.npmjs.org..."
+          READY=0
+          for attempt in $(seq 1 48); do
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" "https://registry.npmjs.org/firebird-wasm/${PKG_VERSION}?t=$(date +%s)")
+            if [ "$STATUS" = "200" ]; then
+              READY=1
+              echo "firebird-wasm@${PKG_VERSION} is live on npm (attempt ${attempt})."
+              break
+            fi
+            sleep 10
+          done
+          if [ "$READY" != "1" ]; then
+            echo "::error::Timed out waiting for firebird-wasm@${PKG_VERSION} to appear on registry.npmjs.org"
+            exit 1
+          fi
+
+          SMOKE_DIR="$(mktemp -d)"
+          trap 'rm -rf "$SMOKE_DIR"' EXIT
+          cd "$SMOKE_DIR"
+          npm init -y >/dev/null
+          npm install "firebird-wasm@${PKG_VERSION}"
+
+          # 1. SLSA provenance & registry signature audit
+          npm audit signatures
+
+          # 2. CLI binary check
+          CLI_VER="$(npx --no-install firebird-wasm --version | tr -d '[:space:]')"
+          if [ "$CLI_VER" != "$PKG_VERSION" ]; then
+            echo "::error::CLI version mismatch: expected ${PKG_VERSION}, got ${CLI_VER}"
+            exit 1
+          fi
+
+          # 3. CJS require() check
+          node -e "const fb = require('firebird-wasm'); if (fb.VERSION !== '${PKG_VERSION}') throw new Error('CJS mismatch: ' + fb.VERSION);"
+
+          # 4. ESM import() + live WASM SQL execution check
+          node --input-type=module -e "
+            import { openDatabase, VERSION } from 'firebird-wasm';
+            if (VERSION !== '${PKG_VERSION}') throw new Error('ESM mismatch: ' + VERSION);
+            const db = await openDatabase('memory://npm-smoke');
+            const res = await db.query('SELECT 1 + 1 AS N FROM RDB\$DATABASE');
+            if (Number(res.rows[0].N) !== 2) throw new Error('Unexpected SQL result: ' + JSON.stringify(res.rows));
+            await db.close();
+            console.log('Verified CJS, ESM, CLI, provenance, and WASM SQL on firebird-wasm@' + VERSION);
+          "
 

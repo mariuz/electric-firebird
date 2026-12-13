@@ -12,8 +12,6 @@
  *   5. One-liner `syncDatabases()` & `db.syncWith()` progressive-disclosure presets.
  */
 
-import * as fs from 'fs';
-import * as path from 'path';
 import { describe, it, expect } from 'vitest';
 import {
   openDatabase,
@@ -51,12 +49,7 @@ import {
   type EngineWorkerScope,
 } from '../browser';
 
-const HAS_ST_WASM = fs.existsSync(
-  path.resolve(__dirname, '../../dist/wasm/firebird-embedded-st.js'),
-);
-const HAS_MT_WASM = fs.existsSync(
-  path.resolve(__dirname, '../../dist/wasm/firebird-embedded.js'),
-);
+import { HAS_MT_WASM, describeWithEngine } from './helpers/engine';
 
 /** Create an in-memory duplex Worker pair connecting `WorkerTransport` <-> `serveEngine`. */
 function createInProcessWorkerPair(direct: DirectTransport): Worker {
@@ -263,7 +256,7 @@ describe('M18 Item 3 & 4 – Structured FirebirdError, DatabaseCoreSubsystems & 
   });
 });
 
-(HAS_ST_WASM ? describe : describe.skip)(
+describeWithEngine(
   'M18 Full Real-WASM Integration (Items 1, 2, 3 & 5)',
   () => {
     it('supports openDatabase("memory://"), idb:// normalization, db.execute(), tx.execute(), and Symbol.asyncDispose', async () => {

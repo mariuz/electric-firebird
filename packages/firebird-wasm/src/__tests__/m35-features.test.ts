@@ -68,12 +68,8 @@ import {
 } from '../sequelize';
 import { runCli } from '../cli';
 
-import { existsSync as wasmFileExists } from 'node:fs';
-import { resolve as resolveWasmPath } from 'node:path';
 
-// The engine's tests need the no-threads WASM build (packages/firebird-wasm/wasm/build.sh); without
-// it, as in CI's unit-test job, they are skipped, as in m18–m20.
-const HAS_ST_WASM = wasmFileExists(resolveWasmPath(__dirname, '../../dist/wasm/firebird-embedded-st.js'));
+import { itWithEngine } from './helpers/engine';
 
 const textEnc = new TextEncoder();
 const textDec = new TextDecoder();
@@ -137,7 +133,7 @@ describe('M35: Electric Write-Path Ingest, CoW Branching & 3-Way Merge, pgwire S
     expect(violations).toEqual([]);
   });
 
-  it.skipIf(!HAS_ST_WASM)('M35 Item 1: executes idempotent write-path batches, custom RPC mutators & optimistic `before`-image conflict checks', async () => {
+  itWithEngine('M35 Item 1: executes idempotent write-path batches, custom RPC mutators & optimistic `before`-image conflict checks', async () => {
     const db = await openDatabase('memory://m35_ingest');
     try {
       await db.execute(
@@ -259,7 +255,7 @@ describe('M35: Electric Write-Path Ingest, CoW Branching & 3-Way Merge, pgwire S
     }
   });
 
-  it.skipIf(!HAS_ST_WASM)('M35 Item 2: forks Copy-on-Write (`CoW`) database branches, diffs divergent tables, performs column-level 3-way merge & runs CLI `branch`', async () => {
+  itWithEngine('M35 Item 2: forks Copy-on-Write (`CoW`) database branches, diffs divergent tables, performs column-level 3-way merge & runs CLI `branch`', async () => {
     // 1. Verify low-level CowPageStore O(1) page sharing
     const baseImg = new Uint8Array(4096 * 4);
     baseImg.fill(7);
@@ -353,7 +349,7 @@ describe('M35: Electric Write-Path Ingest, CoW Branching & 3-Way Merge, pgwire S
     }
   });
 
-  it.skipIf(!HAS_ST_WASM)('M35 Item 3: authenticates `pgwire` v3 via RFC 5802 `SCRAM-SHA-256`, handles `CancelRequest` & multiplexes via `createPgWirePooler`', async () => {
+  itWithEngine('M35 Item 3: authenticates `pgwire` v3 via RFC 5802 `SCRAM-SHA-256`, handles `CancelRequest` & multiplexes via `createPgWirePooler`', async () => {
     const db = await openDatabase('memory://m35_pgwire_scram');
     try {
       await db.execute('CREATE TABLE NOTES (ID INTEGER NOT NULL PRIMARY KEY, BODY VARCHAR(80))');
@@ -443,7 +439,7 @@ describe('M35: Electric Write-Path Ingest, CoW Branching & 3-Way Merge, pgwire S
     }
   });
 
-  it.skipIf(!HAS_ST_WASM)('M35 Item 4: indexes `pgvector` `SPARSEVEC`, scores multi-vector `ColBERT` `MaxSim` & compresses embeddings via Product Quantization (`FB_VECTOR_PQ$`)', async () => {
+  itWithEngine('M35 Item 4: indexes `pgvector` `SPARSEVEC`, scores multi-vector `ColBERT` `MaxSim` & compresses embeddings via Product Quantization (`FB_VECTOR_PQ$`)', async () => {
     // 1. SPARSEVEC codec + WAND inverted index
     const sv1 = parseSparseVec('{1:0.8, 10:1.5, 400:0.4}/1000');
     expect(formatSparseVec(sv1)).toBe('{1:0.8,10:1.5,400:0.4}/1000');
@@ -526,7 +522,7 @@ describe('M35: Electric Write-Path Ingest, CoW Branching & 3-Way Merge, pgwire S
     }
   });
 
-  it.skipIf(!HAS_ST_WASM)('M35 Item 5: merges `HyperLogLog`, `Count-Min Sketch` & `T-Digest` OLAP sketches in `FB_SKETCHES$` and runs Sequelize Models (`firebird-wasm/sequelize`)', async () => {
+  itWithEngine('M35 Item 5: merges `HyperLogLog`, `Count-Min Sketch` & `T-Digest` OLAP sketches in `FB_SKETCHES$` and runs Sequelize Models (`firebird-wasm/sequelize`)', async () => {
     const db = await openDatabase('memory://m35_sketches_seq');
     try {
       // 1. HyperLogLog shard merge

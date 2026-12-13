@@ -20,12 +20,8 @@ import {
 } from '../browser';
 import { startCliReplicationServer } from '../cli-sync-server';
 
-import { existsSync as wasmFileExists } from 'node:fs';
-import { resolve as resolveWasmPath } from 'node:path';
 
-// The engine's tests need the no-threads WASM build (packages/firebird-wasm/wasm/build.sh); without
-// it, as in CI's unit-test job, they are skipped, as in m18–m20.
-const HAS_ST_WASM = wasmFileExists(resolveWasmPath(__dirname, '../../dist/wasm/firebird-embedded-st.js'));
+import { itWithEngine } from './helpers/engine';
 
 describe('M23 Item 1: WebCrypto JWT Tenant Claims & Role-Based Sync Auth', () => {
   it('signs and verifies HS256 & ES256 JWTs and rejects tampered, expired, or alg=none tokens', async () => {
@@ -80,7 +76,7 @@ describe('M23 Item 1: WebCrypto JWT Tenant Claims & Role-Based Sync Auth', () =>
     expect(esClaims.role).toBe('admin');
   });
 
-  it.skipIf(!HAS_ST_WASM)('enforces JWT tenant slice, role=reader 403 push blocks, and table scopes across HTTP, WebSocket & CLI serve-sync', async () => {
+  itWithEngine('enforces JWT tenant slice, role=reader 403 push blocks, and table scopes across HTTP, WebSocket & CLI serve-sync', async () => {
     await using primary = new FirebirdBrowser('memory://m23_jwt_primary', { threads: false });
     await primary.execute(
       'CREATE TABLE TASKS (ID INTEGER NOT NULL PRIMARY KEY, TENANT_ID VARCHAR(32) NOT NULL, TITLE VARCHAR(64))',
@@ -263,7 +259,7 @@ describe('M23 Item 1: WebCrypto JWT Tenant Claims & Role-Based Sync Auth', () =>
 });
 
 describe('M23 Item 2: Crash-Safe Durable Optimistic Outbox (FB_OPTIMISTIC_OUTBOX$) & Offline Rebase', () => {
-  it.skipIf(!HAS_ST_WASM)('persists optimistic mutations in FB_OPTIMISTIC_OUTBOX$, hydrates across store recreation, and rebases non-overlapping remote column updates', async () => {
+  itWithEngine('persists optimistic mutations in FB_OPTIMISTIC_OUTBOX$, hydrates across store recreation, and rebases non-overlapping remote column updates', async () => {
     await using db = new FirebirdBrowser('memory://m23_outbox_db', { threads: false });
     await db.execute(
       'CREATE TABLE ISSUES (ID INTEGER NOT NULL PRIMARY KEY, TITLE VARCHAR(64), STATUS VARCHAR(32), PRIORITY INTEGER)',
@@ -342,7 +338,7 @@ describe('M23 Item 2: Crash-Safe Durable Optimistic Outbox (FB_OPTIMISTIC_OUTBOX
 });
 
 describe("M23 Item 3: Zero-Copy Arrow IPC Filtered Replica Bootstrap (bootstrapStrategy: 'arrow-ipc')", () => {
-  it.skipIf(!HAS_ST_WASM)('bootstraps tenant-filtered & full replicas via FBARSNAP Arrow IPC V5 streams over local WASM and HTTP GET /snapshot?format=arrow', async () => {
+  itWithEngine('bootstraps tenant-filtered & full replicas via FBARSNAP Arrow IPC V5 streams over local WASM and HTTP GET /snapshot?format=arrow', async () => {
     await using primary = new FirebirdBrowser('memory://m23_arrow_boot_pri', { threads: false });
     await using sliceReplica = new FirebirdBrowser('memory://m23_arrow_boot_slice', {
       threads: false,
@@ -430,7 +426,7 @@ describe("M23 Item 3: Zero-Copy Arrow IPC Filtered Replica Bootstrap (bootstrapS
 });
 
 describe('M23 Item 4: Declarative Virtual Tables & Remote /arrow Federation (db.registerVirtualTable())', () => {
-  it.skipIf(!HAS_ST_WASM)('mounts Arrow IPC buffers, CSV/JSONL sources, async generators, and live serve-sync GET /arrow endpoints for SQL JOINs & refresh()', async () => {
+  itWithEngine('mounts Arrow IPC buffers, CSV/JSONL sources, async generators, and live serve-sync GET /arrow endpoints for SQL JOINs & refresh()', async () => {
     await using remoteDb = new FirebirdBrowser('memory://m23_vt_remote', { threads: false });
     await remoteDb.execute(
       'CREATE TABLE PRICING (SKU VARCHAR(32) NOT NULL PRIMARY KEY, UNIT_PRICE DOUBLE PRECISION)',

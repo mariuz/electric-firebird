@@ -507,9 +507,11 @@ Two findings worth keeping even if the approach changes:
   same condition: the timeout spins there rather than returning to the
   watcher.  Reverted.
 
-#### To pick this up again
+#### To pick this up again *(Resolved in 0.3.0 — historical notes kept for porting context)*
 
-1. **The one open question:** why does `eventPost` not advance the counter that
+> **Resolved in 0.3.0:** Live queries (`db.live()`), `listen()` / `notify()`, and zero-config `FB_LIVE$` trigger wiring all shipped (see §3 Gap 1 and M7). The notes below record the investigation right before the `fb_events_poll` / poster wake-up fix landed.
+
+1. **The one open question (at the time):** why did `eventPost` not advance the counter that
    `eventWait` blocks on?  Everything above it is in place.  Start in
    `src/common/isc_sync.cpp` — `eventPost`, `eventClear` and `event_blocked` —
    and instrument the poster, not the waiter; the waiter's behaviour is
@@ -2296,6 +2298,33 @@ Next-horizon improvements across **Replication**, **Speed & Performance**, **Int
       `@live` reactive subscriptions (`FB_GRAPHQL_META$`), ship `createFirebirdReplicacheAdapter` (`firebird-wasm/replicache`), surface `<firebird-repl>`
       `repl.workflows()` & `repl.zanzibarTuples()` inspectors, add Simulator **Scenario 32** (`zerosync-zonemap-dbos-rabitq-graphql`), and keep every
       non-test `.ts` file strictly `< 1,000` lines.
+
+---
+
+### M39 — Release Hardening, Engine-Gated Test Harness, API Stability Tiers, Size/Perf Regression Gates & 1.0 Readiness
+
+- [x] **1. Shared engine-availability test harness (`src/__tests__/helpers/engine.ts`, `engine-harness-guard.test.ts`).**
+      Replace hand-copied WASM file checks across `m18`–`m38` and WASM integration suites with `itWithEngine` / `describeWithEngine` and
+      `assertEngineRequirement()`. Suites skip cleanly when no engine is built (`CI` → *Build & Unit Tests*) and fail immediately when
+      `FB_REQUIRE_ENGINE=1` is set (`Build WASM` & `Build Firebird 5.0 LTS WASM`), enforced automatically by `engine-harness-guard.test.ts`.
+- [x] **2. Firebird 5.0 LTS WASM parity & required release gate (`build-wasm-v5`).**
+      Verify ODS 13 vs ODS 14 header replica-mode parity across Firebird 5.0 LTS (`v5.0-release`) and Firebird 6.0 (`master`) with
+      `FB_REQUIRE_ENGINE=1`, and require `build-wasm-v5` in `needs:` for both `publish-release-assets` and `publish-npm` so no release
+      can publish when Firebird 5.0 LTS regresses.
+- [x] **3. Release pipeline hardening, Node 24 actions & post-publish `verify-npm` smoke test.**
+      Normalize `package.json` `bin` (`dist/cli.js`), add a `dist_tag` `workflow_dispatch` override for `next` release candidates, upgrade
+      all GitHub Actions workflows to Node 24 majors (`checkout@v7`, `setup-node@v7`, `cache@v5`, `upload-artifact@v7`, `download-artifact@v8`,
+      `upload-pages-artifact@v5`, `deploy-pages@v5`), and add `verify-npm` to install each freshly published npm version in an empty directory
+      and verify `npm audit signatures`, CLI `--version`, CJS `require`, ESM `import`, and a live WASM `SELECT` query.
+- [x] **4. 29-Subpath API stability tiers & `.d.ts` breaking-change gate (`scripts/check-api-surface.mjs`, `docs/api-stability.md`).**
+      Classify all 29 export subpaths into **Stable** (14), **Beta** (11), and **Experimental** (4) in `README.md` and `docs/api-stability.md`
+      with a formal 1-minor-release deprecation policy, and lock all Stable TypeScript `.d.ts` signatures in `api-surface.snapshot.json` via
+      `npm run check:api` in CI and `prepublishOnly`.
+- [x] **5. Package-size, CPU-calibrated benchmark & runnable-example CI gates, static HTML TypeScript API Reference & leftovers.**
+      Add published tarball/unpacked ceilings to `scripts/size-budget.mjs`, commit `docs/benchmarks.baseline.json` with CPU-calibrated `> 15%`
+      regression detection (`scripts/run-benchmarks.mjs --check`), run `examples/local-first-sync`, `examples/hybrid-rag-lakehouse`, and
+      `examples/pgwire-graphql-server` in `Build WASM`, publish a static HTML TypeScript API Reference (`npm run docs:api` → `/api/` on GitHub
+      Pages), merge PR #63 (PSQL module splitting without `SET TERM`), resolve the §1 `eventPost` note, and keep every non-test `.ts` file `< 1,000` lines.
 
 ---
 

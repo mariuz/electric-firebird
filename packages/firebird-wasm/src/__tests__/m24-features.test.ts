@@ -31,12 +31,8 @@ import { useUndoRedo as useVueUndoRedo } from '../vue';
 import { createUndoRedo as createSvelteUndoRedo } from '../svelte';
 import { createUndoRedo as createSolidUndoRedo } from '../solid';
 
-import { existsSync as wasmFileExists } from 'node:fs';
-import { resolve as resolveWasmPath } from 'node:path';
 
-// The engine's tests need the no-threads WASM build (packages/firebird-wasm/wasm/build.sh); without
-// it, as in CI's unit-test job, they are skipped, as in m18–m20.
-const HAS_ST_WASM = wasmFileExists(resolveWasmPath(__dirname, '../../dist/wasm/firebird-embedded-st.js'));
+import { itWithEngine } from './helpers/engine';
 
 describe('M24 Item 1: JWKS Key Rotation, Per-Row RLS Claims & Live Token Refresh', () => {
   it('resolves JWKS keys by kid, caches within TTL, and auto-refreshes on unknown kid rotation', async () => {
@@ -94,7 +90,7 @@ describe('M24 Item 1: JWKS Key Rotation, Per-Row RLS Claims & Live Token Refresh
     expect(provider.cachedKeysCount).toBe(2);
   });
 
-  it.skipIf(!HAS_ST_WASM)('enforces per-row rls JWT claims across outbound /changes, JSON & Arrow /snapshot, and inbound /push + live token refresh', async () => {
+  itWithEngine('enforces per-row rls JWT claims across outbound /changes, JSON & Arrow /snapshot, and inbound /push + live token refresh', async () => {
     const db = new FirebirdBrowser('memory://m24_rls_srv', { threads: false });
     await db.execute(
       `CREATE TABLE ORDERS (
@@ -219,7 +215,7 @@ describe('M24 Item 1: JWKS Key Rotation, Per-Row RLS Claims & Live Token Refresh
     }
   });
 
-  it.skipIf(!HAS_ST_WASM)('supports live WebSocket JWT rotation via wsPeer.refreshAuth()', async () => {
+  itWithEngine('supports live WebSocket JWT rotation via wsPeer.refreshAuth()', async () => {
     const serverDb = new FirebirdBrowser('memory://m24_ws_srv', { threads: false });
     const clientDb = new FirebirdBrowser('memory://m24_ws_cli', { threads: false });
     await serverDb.execute('CREATE TABLE ITEMS (ID INTEGER NOT NULL PRIMARY KEY, REGION VARCHAR(16))');
@@ -306,7 +302,7 @@ describe('M24 Item 1: JWKS Key Rotation, Per-Row RLS Claims & Live Token Refresh
 });
 
 describe('M24 Item 2: Persistent & Auto-Refreshing Materialized Views', () => {
-  it.skipIf(!HAS_ST_WASM)('creates indexed materialized views in FB_MATVIEWS$, performs keyed diff + full refresh, and auto-refreshes on commit', async () => {
+  itWithEngine('creates indexed materialized views in FB_MATVIEWS$, performs keyed diff + full refresh, and auto-refreshes on commit', async () => {
     const db = new FirebirdBrowser('memory://m24_matview', { threads: false });
     try {
       await db.execute(
@@ -453,7 +449,7 @@ describe('M24 Item 3: Streaming CSV / NDJSON <-> Apache Arrow IPC V5 & CLI expor
     ]);
   });
 
-  it.skipIf(!HAS_ST_WASM)('exports and imports gzipped Apache Arrow IPC V5 files via CLI export-arrow & import-arrow', async () => {
+  itWithEngine('exports and imports gzipped Apache Arrow IPC V5 files via CLI export-arrow & import-arrow', async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fb-m24-cli-arrow-'));
     const srcFdb = path.join(tmpDir, 'source.fdb');
     const dstFdb = path.join(tmpDir, 'dest.fdb');
@@ -530,7 +526,7 @@ describe('M24 Item 3: Streaming CSV / NDJSON <-> Apache Arrow IPC V5 & CLI expor
 });
 
 describe('M24 Item 4 & 5: Local-First Undo/Redo, Cross-Tab Outbox Sync, Framework Hooks & Sub-1,800-Line Modules', () => {
-  it.skipIf(!HAS_ST_WASM)('selectively undoes and redoes grouped user actions without touching concurrent peer rows and syncs across BroadcastChannel', async () => {
+  itWithEngine('selectively undoes and redoes grouped user actions without touching concurrent peer rows and syncs across BroadcastChannel', async () => {
     const db = new FirebirdBrowser('memory://m24_undo_redo', { threads: false });
     try {
       await db.execute(

@@ -52,12 +52,8 @@ import {
 import { createGraphqlEngine } from '../pg-graphql';
 import { createFirebirdReplicacheAdapter } from '../replicache';
 
-import { existsSync as wasmFileExists } from 'node:fs';
-import { resolve as resolveWasmPath } from 'node:path';
 
-// The engine's tests need the no-threads WASM build (packages/firebird-wasm/wasm/build.sh); without
-// it, as in CI's unit-test job, they are skipped, as in m18–m37 (docs/contributing.md).
-const HAS_ST_WASM = wasmFileExists(resolveWasmPath(__dirname, '../../dist/wasm/firebird-embedded-st.js'));
+import { itWithEngine } from './helpers/engine';
 
 function collectNonTestTsFiles(dir: string, acc: string[] = []): string[] {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -87,7 +83,7 @@ describe('M38: Zero AST Sync & HLC CRDTs, Zone Maps + MATCH_RECOGNIZE, DBOS Work
     expect(offenders).toEqual([]);
   });
 
-  it.skipIf(!HAS_ST_WASM)('M38 Item 1: merges concurrent disjoint-column offline edits via HLC LWW CRDTs & garbage-collects unreferenced Zero AST query rows while retaining shared rows', async () => {
+  itWithEngine('M38 Item 1: merges concurrent disjoint-column offline edits via HLC LWW CRDTs & garbage-collects unreferenced Zero AST query rows while retaining shared rows', async () => {
     const dbA = await openDatabase('memory://m38-zero-hlc-a');
     const dbB = await openDatabase('memory://m38-zero-hlc-b');
     try {
@@ -204,7 +200,7 @@ describe('M38: Zero AST Sync & HLC CRDTs, Zone Maps + MATCH_RECOGNIZE, DBOS Work
     }
   });
 
-  it.skipIf(!HAS_ST_WASM)('M38 Item 2: skips chunks via Min/Max Zone Maps + Split-Block Bloom Filters & runs SQL:2016 MATCH_RECOGNIZE CEP and GROUPING SETS / ROLLUP', async () => {
+  itWithEngine('M38 Item 2: skips chunks via Min/Max Zone Maps + Split-Block Bloom Filters & runs SQL:2016 MATCH_RECOGNIZE CEP and GROUPING SETS / ROLLUP', async () => {
     const db = await openDatabase('memory://m38-zonemap-cep');
     try {
       await db.execute(
@@ -310,7 +306,7 @@ describe('M38: Zero AST Sync & HLC CRDTs, Zone Maps + MATCH_RECOGNIZE, DBOS Work
     }
   });
 
-  it.skipIf(!HAS_ST_WASM)('M38 Item 3: checkpoints crash-resilient DBOS workflows + LIFO compensating sagas & evaluates transitive Zanzibar ReBAC permissions', async () => {
+  itWithEngine('M38 Item 3: checkpoints crash-resilient DBOS workflows + LIFO compensating sagas & evaluates transitive Zanzibar ReBAC permissions', async () => {
     const db = await openDatabase('memory://m38-dbos-zanzibar');
     try {
       await db.execute('CREATE TABLE LEDGER (ACC_ID VARCHAR(32) NOT NULL PRIMARY KEY, BAL INTEGER)');
@@ -441,7 +437,7 @@ describe('M38: Zero AST Sync & HLC CRDTs, Zone Maps + MATCH_RECOGNIZE, DBOS Work
     }
   });
 
-  it.skipIf(!HAS_ST_WASM)('M38 Item 4: encodes 1-bit BITVECs, runs 32x-compressed SIGMOD RaBitQ search with rescoring & clusters Louvain GraphRAG communities', async () => {
+  itWithEngine('M38 Item 4: encodes 1-bit BITVECs, runs 32x-compressed SIGMOD RaBitQ search with rescoring & clusters Louvain GraphRAG communities', async () => {
     const db = await openDatabase('memory://m38-rabitq-graphrag');
     try {
       // 1. BITVEC codecs & Popcount Hamming / Jaccard distances
@@ -536,7 +532,7 @@ describe('M38: Zero AST Sync & HLC CRDTs, Zone Maps + MATCH_RECOGNIZE, DBOS Work
     }
   });
 
-  it.skipIf(!HAS_ST_WASM)('M38 Item 5: serves pg_graphql Relay Connections with O(1) batched FK joins + @live subscriptions & reconciles Replicache Push/Pull v1', async () => {
+  itWithEngine('M38 Item 5: serves pg_graphql Relay Connections with O(1) batched FK joins + @live subscriptions & reconciles Replicache Push/Pull v1', async () => {
     const db = await openDatabase('memory://m38-graphql-replicache');
     try {
       await db.execute(

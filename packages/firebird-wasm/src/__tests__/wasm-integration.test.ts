@@ -13,8 +13,7 @@
  *   - `allocString` correctly allocates a UTF-8 string on the WASM heap.
  */
 
-import * as fs from 'fs';
-import * as path from 'path';
+import { assertEngineRequirement, hasWasmEngine } from './helpers/engine';
 import { loadFirebirdWasm, allocString, lastError } from '../wasm-loader';
 import type { FirebirdWasmModule } from '../wasm-loader';
 import { encodeParams, encodeParamRows } from '../browser/params';
@@ -40,10 +39,15 @@ import {
 // `npm run build`.  The suite runs once per build: with threads
 // (firebird-embedded) and without (firebird-embedded-st), skipping a build
 // that is absent.  Each is a module of its own, with its own filesystem.
-const VARIANTS = [
-  { name: 'with threads', threads: true, glue: 'firebird-embedded.js' },
-  { name: 'without threads', threads: false, glue: 'firebird-embedded-st.js' },
-].map((v) => ({ ...v, present: fs.existsSync(path.resolve(__dirname, '../../dist/wasm', v.glue)) }));
+const VARIANTS = (
+  [
+    { name: 'with threads', threads: true, variant: 'mt' as const },
+    { name: 'without threads', threads: false, variant: 'st' as const },
+  ] as const
+).map((v) => ({
+  ...v,
+  present: v.variant === 'st' ? assertEngineRequirement('st') : hasWasmEngine('mt'),
+}));
 
 for (const variant of VARIANTS) {
 (variant.present ? describe : describe.skip)(

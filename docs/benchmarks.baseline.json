@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "maxRegressionPct": 15,
+  "metrics": {
+    "coldInitMs": 221.833,
+    "warmDbMs": 206.832,
+    "batchInsert1kMs": 18.14,
+    "pkPointLookup100Ms": 7.669,
+    "indexedJoinAgg2kMs": 5.498,
+    "rowScan2kMs": 5.282,
+    "columnarScan2kMs": 3.807,
+    "arrowExport2kMs": 4.006,
+    "parquetWrite2kMs": 1.891,
+    "parquetPushdownReadMs": 0.217,
+    "hnswQueryMs": 0.045,
+    "rabitqQueryMs": 0.4111
+  }
+}

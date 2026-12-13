@@ -41,15 +41,11 @@ import {
 import { startCliReplicationServer, runCli } from '../cli';
 import { executeReplSchemaDiff, fetchReplSearchIndexes } from '../repl/repl-actions';
 
-import { existsSync as wasmFileExists } from 'node:fs';
-import { resolve as resolveWasmPath } from 'node:path';
 
-// The engine's tests need the no-threads WASM build (packages/firebird-wasm/wasm/build.sh); without
-// it, as in CI's unit-test job, they are skipped, as in m18–m20.
-const HAS_ST_WASM = wasmFileExists(resolveWasmPath(__dirname, '../../dist/wasm/firebird-embedded-st.js'));
+import { itWithEngine } from './helpers/engine';
 
 describe('M25 Item 1: Real-Time SSE Fanout Hub, Last-Event-ID Resume & Zero-Polling liveSse', () => {
-  it.skipIf(!HAS_ST_WASM)('fans out live local DML and POST /push deltas over SSE GET /events with per-tenant JWT filtering and Last-Event-ID catch-up', async () => {
+  itWithEngine('fans out live local DML and POST /push deltas over SSE GET /events with per-tenant JWT filtering and Last-Event-ID catch-up', async () => {
     const serverDb = new FirebirdBrowser('memory://m25_sse_primary', { threads: false });
     const acmeReplica = new FirebirdBrowser('memory://m25_sse_acme', { threads: false });
     const globexReplica = new FirebirdBrowser('memory://m25_sse_globex', { threads: false });
@@ -173,7 +169,7 @@ describe('M25 Item 1: Real-Time SSE Fanout Hub, Last-Event-ID Resume & Zero-Poll
     }
   });
 
-  it.skipIf(!HAS_ST_WASM)('synchronizes bidirectionally with zero polling via syncWithPeer(..., { liveSse: true })', async () => {
+  itWithEngine('synchronizes bidirectionally with zero polling via syncWithPeer(..., { liveSse: true })', async () => {
     const serverDb = new FirebirdBrowser('memory://m25_livesse_srv', { threads: false });
     const edgeDb = new FirebirdBrowser('memory://m25_livesse_edge', { threads: false });
     let serverHandle: Awaited<ReturnType<typeof startCliReplicationServer>> | null = null;
@@ -233,7 +229,7 @@ describe('M25 Item 1: Real-Time SSE Fanout Hub, Last-Event-ID Resume & Zero-Poll
 });
 
 describe('M25 Item 2: Client-Side Column-Level E2EE Sync & Key Rotation', () => {
-  it.skipIf(!HAS_ST_WASM)('encrypts sensitive columns end-to-end with AAD binding and zero-downtime key rotation while keeping TENANT_ID cleartext on relays', async () => {
+  itWithEngine('encrypts sensitive columns end-to-end with AAD binding and zero-downtime key rotation while keeping TENANT_ID cleartext on relays', async () => {
     const writerDb = new FirebirdBrowser('memory://m25_e2ee_writer', { threads: false });
     const relayDb = new FirebirdBrowser('memory://m25_e2ee_relay', { threads: false });
     const readerDb = new FirebirdBrowser('memory://m25_e2ee_reader', { threads: false });
@@ -378,7 +374,7 @@ describe('M25 Item 2: Client-Side Column-Level E2EE Sync & Key Rotation', () => 
 });
 
 describe('M25 Item 3: Auto-Maintained Quantized Hybrid Vector + BM25 Search & SQL Pushdown', () => {
-  it.skipIf(!HAS_ST_WASM)('supports int8 & binary vector quantization, autoSync on local DML, SQL where pushdown, and replication indexHooks', async () => {
+  itWithEngine('supports int8 & binary vector quantization, autoSync on local DML, SQL where pushdown, and replication indexHooks', async () => {
     // 1. Unit-verify int8 and binary quantization kernels
     const sampleVec = [0.9, -0.4, 0.25, -0.8, 0.1, 0.75, -0.15, 0.5];
     const qInt8 = quantizeVectorInt8(sampleVec);
@@ -547,7 +543,7 @@ describe('M25 Item 3: Auto-Maintained Quantized Hybrid Vector + BM25 Search & SQ
 });
 
 describe('M25 Item 4 & 5: Declarative Schema Diff / Push, CLI schema-diff / schema-push & < 1,650-Line Budget', () => {
-  it.skipIf(!HAS_ST_WASM)('diffs and pushes declarative SQL schemas with destructive-DDL guards via syncDatabaseSchema and <firebird-repl>', async () => {
+  itWithEngine('diffs and pushes declarative SQL schemas with destructive-DDL guards via syncDatabaseSchema and <firebird-repl>', async () => {
     const db = new FirebirdBrowser('memory://m25_schema_sync', { threads: false });
     try {
       await db.execute(
@@ -616,7 +612,7 @@ describe('M25 Item 4 & 5: Declarative Schema Diff / Push, CLI schema-diff / sche
     }
   });
 
-  it.skipIf(!HAS_ST_WASM)('executes CLI schema-diff and schema-push against .fdb and .sql files', async () => {
+  itWithEngine('executes CLI schema-diff and schema-push against .fdb and .sql files', async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fb-m25-cli-schema-'));
     const targetFdb = path.join(tmpDir, 'target.fdb');
     const desiredSql = path.join(tmpDir, 'desired.sql');

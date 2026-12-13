@@ -3,6 +3,8 @@
  *
  * Provides a PGlite-style async API backed by the Firebird embedded engine.
  *
+ * @stability stable
+ *
  * @example
  * ```ts
  * import { FirebirdLite } from 'firebird-wasm';

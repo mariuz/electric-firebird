@@ -1,10 +1,8 @@
-import * as fs from 'fs';
-import * as path from 'path';
 import { allocString, loadFirebirdWasm } from '../wasm-loader';
 import type { FirebirdWasmModule } from '../wasm-loader';
+import { hasWasmEngine } from './helpers/engine';
 
-const WASM_JS_PATH = path.resolve(__dirname, '../../dist/wasm/firebird-embedded.js');
-const hasWasm = fs.existsSync(WASM_JS_PATH);
+const hasWasm = hasWasmEngine('st');
 
 describe('wasm-loader', () => {
   it('exports loadFirebirdWasm function', () => {

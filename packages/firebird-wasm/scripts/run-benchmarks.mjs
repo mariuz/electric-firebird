@@ -49,8 +49,74 @@ function fmtKb(bytes) {
   return `${(bytes / 1024).toFixed(1)} KB`;
 }
 
+function readFlagValue(flag) {
+  const idx = process.argv.indexOf(flag);
+  return idx >= 0 && process.argv[idx + 1] ? process.argv[idx + 1] : null;
+}
+
+export function compareBenchmarkAgainstBaseline(report, baseline, maxRegressionPct = 15) {
+  const problems = [];
+  const allowedMultiplier = 1 + maxRegressionPct / 100;
+
+  // Calibrate host CPU speed using the anchor SQL row-scan + warm-DB average so
+  // shared cloud CI runners with slower base clocks do not produce false positives,
+  // while genuine >15% algorithmic regressions in individual workloads are caught.
+  const baseAnchor =
+    ((baseline.metrics.warmDbMs ?? 1) + (baseline.metrics.rowScan2kMs ?? 1)) / 2;
+  const currAnchor =
+    ((report.metrics.warmDbMs ?? 1) + (report.metrics.rowScan2kMs ?? 1)) / 2;
+  const hostSpeedScale = Math.max(1.0, currAnchor / Math.max(0.001, baseAnchor));
+
+  // Hard ceiling even on slow CI VMs: anchor itself must not degrade by > 3.5x
+  if (currAnchor > baseAnchor * 3.5) {
+    problems.push(
+      `Anchor WASM SQL latency (${currAnchor.toFixed(2)} ms) exceeded 3.5x baseline (${baseAnchor.toFixed(2)} ms)`,
+    );
+  }
+
+  const GATED_METRICS = [
+    ['batchInsert1kMs', 'db.execBatch() 1,000 rows'],
+    ['pkPointLookup100Ms', '100 prepared PK point lookups'],
+    ['indexedJoinAgg2kMs', '2,000-row indexed FK JOIN + GROUP BY'],
+    ['columnarScan2kMs', '2,000-row zero-copy columnar scan'],
+    ['arrowExport2kMs', '2,000-row Arrow IPC V5 stream encode'],
+    ['parquetWrite2kMs', '2,000-row Parquet PAR1 encode'],
+    ['parquetPushdownReadMs', 'Parquet PAR1 1/8 row-group pushdown read'],
+    ['hnswQueryMs', 'HNSW ANN top-10 cosine search'],
+    ['rabitqQueryMs', 'RaBitQ 32x 1-bit + HALFVEC rescore top-10'],
+  ];
+
+  for (const [key, label] of GATED_METRICS) {
+    const baseVal = baseline.metrics?.[key];
+    const currVal = report.metrics?.[key];
+    if (typeof baseVal !== 'number' || typeof currVal !== 'number') continue;
+    // Add a 0.25 ms noise floor for sub-millisecond in-memory operations (HNSW, Parquet pushdown)
+    const ceiling = (baseVal * hostSpeedScale + 0.25) * allowedMultiplier;
+    if (currVal > ceiling) {
+      const regPct = (((currVal / hostSpeedScale - baseVal) / Math.max(0.05, baseVal)) * 100).toFixed(1);
+      problems.push(
+        `${label} regressed +${regPct}% normalized (${currVal.toFixed(3)} ms vs calibrated ceiling ${ceiling.toFixed(3)} ms; baseline ${baseVal.toFixed(3)} ms, hostScale ${hostSpeedScale.toFixed(2)}x)`,
+      );
+    }
+  }
+
+  // Structural invariant: 1/8 row-group Parquet pushdown read must stay faster than full 8-row-group write
+  if (report.metrics.parquetPushdownReadMs >= report.metrics.parquetWrite2kMs) {
+    problems.push(
+      `Parquet predicate-pushdown invariant broken: read (${report.metrics.parquetPushdownReadMs.toFixed(2)} ms) >= full write (${report.metrics.parquetWrite2kMs.toFixed(2)} ms)`,
+    );
+  }
+
+  return { ok: problems.length === 0, problems, hostSpeedScale };
+}
+
 async function main() {
   const writeDoc = process.argv.includes('--write-doc');
+  const jsonOutArg = readFlagValue('--json');
+  const writeBaselineArg = readFlagValue('--write-baseline');
+  const checkBaselineArg = readFlagValue('--check');
+  const maxRegArg = readFlagValue('--max-regression-pct');
+  const maxRegressionPct = maxRegArg ? Number(maxRegArg) : 15;
   const esmBrowserUrl = pathToFileURL(path.join(pkgDir, 'dist/esm/browser/index.js')).href;
   const esmParquetUrl = pathToFileURL(path.join(pkgDir, 'dist/esm/parquet.js')).href;
   const esmVectorUrl = pathToFileURL(path.join(pkgDir, 'dist/esm/vector/index.js')).href;
@@ -59,20 +125,29 @@ async function main() {
   const { writeParquet, readParquet } = await import(esmParquetUrl);
   const { HnswIndex, createRaBitQIndex } = await import(esmVectorUrl);
 
-  // ── 1. Artifact & Bundle Sizes ───────────────────────────────────────────
+  // ── 1. Artifact & Bundle Sizes (computed only when rendering --write-doc) ─
   const wasmFiles = ['firebird-embedded-st.wasm', 'firebird-embedded.wasm'];
-  const wasmStats = wasmFiles.map((file) => {
-    const bytes = fs.readFileSync(path.join(pkgDir, 'dist/wasm', file));
-    return {
-      file,
-      rawBytes: bytes.length,
-      gzipBytes: zlib.gzipSync(bytes, { level: 9 }).length,
-      brotliBytes: zlib.brotliCompressSync(bytes, {
-        params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 },
-      }).length,
-    };
-  });
-  const bundleReport = await checkBundlesAndDualExports({ quiet: true });
+  const wasmStats = writeDoc
+    ? wasmFiles.map((file) => {
+        const direct = path.join(pkgDir, 'dist/wasm', file);
+        const optPkg = file.includes('-st.') ? 'firebird-wasm-engine-st' : 'firebird-wasm-engine-mt';
+        const resolvedPath = fs.existsSync(direct)
+          ? direct
+          : path.join(repoRoot, 'packages', optPkg, file);
+        const bytes = fs.readFileSync(resolvedPath);
+        return {
+          file,
+          rawBytes: bytes.length,
+          gzipBytes: zlib.gzipSync(bytes, { level: 9 }).length,
+          brotliBytes: zlib.brotliCompressSync(bytes, {
+            params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 },
+          }).length,
+        };
+      })
+    : [];
+  const bundleReport = writeDoc
+    ? await checkBundlesAndDualExports({ quiet: true })
+    : { ok: true, rows: [] };
 
   // ── 2. Cold vs Warm Database Creation (`CREATE DATABASE` + `SELECT 1`) ───
   const tColdStart = performance.now();
@@ -274,9 +349,75 @@ async function main() {
     },
   ];
 
-  console.log('\n=== Firebird WASM 0.30.0 Benchmark Summary ===');
+  console.log('\n=== Firebird WASM Benchmark Summary ===');
   for (const r of workloadRows) {
     console.log(`  ${r.workload.padEnd(70)} ${r.median.padStart(10)}   (${r.throughput})`);
+  }
+
+  const structuredReport = {
+    schemaVersion: 1,
+    nodeVersion: process.version,
+    platform: `${os.platform()}-${os.arch()}`,
+    metrics: {
+      coldInitMs: Number(coldInitMs.toFixed(3)),
+      warmDbMs: Number(warmDbStats.medianMs.toFixed(3)),
+      batchInsert1kMs: Number(batchInsert1k.medianMs.toFixed(3)),
+      pkPointLookup100Ms: Number(pkPointLookup.medianMs.toFixed(3)),
+      indexedJoinAgg2kMs: Number(indexedJoinAgg.medianMs.toFixed(3)),
+      rowScan2kMs: Number(rowScan2k.medianMs.toFixed(3)),
+      columnarScan2kMs: Number(columnarScan2k.medianMs.toFixed(3)),
+      arrowExport2kMs: Number(arrowExport2k.medianMs.toFixed(3)),
+      parquetWrite2kMs: Number(parquetWrite2k.medianMs.toFixed(3)),
+      parquetPushdownReadMs: Number(parquetPushdownRead.medianMs.toFixed(3)),
+      hnswQueryMs: Number(hnswQuery.medianMs.toFixed(4)),
+      rabitqQueryMs: Number(rabitqQuery.medianMs.toFixed(4)),
+    },
+    wasmStats,
+    bundles: bundleReport.rows,
+  };
+
+  if (jsonOutArg) {
+    const outJson = path.resolve(process.cwd(), jsonOutArg);
+    fs.mkdirSync(path.dirname(outJson), { recursive: true });
+    fs.writeFileSync(outJson, JSON.stringify(structuredReport, null, 2) + '\n', 'utf8');
+    console.log(`\nWrote benchmark JSON to ${outJson}`);
+  }
+
+  if (writeBaselineArg) {
+    const outBase = path.resolve(process.cwd(), writeBaselineArg);
+    fs.mkdirSync(path.dirname(outBase), { recursive: true });
+    fs.writeFileSync(
+      outBase,
+      JSON.stringify(
+        {
+          schemaVersion: 1,
+          maxRegressionPct,
+          metrics: structuredReport.metrics,
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+    console.log(`\nWrote benchmark baseline to ${outBase}`);
+  }
+
+  if (checkBaselineArg) {
+    const basePath = path.resolve(process.cwd(), checkBaselineArg);
+    const baseline = JSON.parse(fs.readFileSync(basePath, 'utf8'));
+    const check = compareBenchmarkAgainstBaseline(
+      structuredReport,
+      baseline,
+      baseline.maxRegressionPct ?? maxRegressionPct,
+    );
+    if (!check.ok) {
+      console.error('\nBenchmark regression check failed:\n');
+      for (const p of check.problems) console.error(`  • ${p}`);
+      process.exit(1);
+    }
+    console.log(
+      `\nBenchmark gate passed (<= ${baseline.maxRegressionPct ?? maxRegressionPct}% regression threshold; host scale ${check.hostSpeedScale.toFixed(2)}x).`,
+    );
   }
 
   if (writeDoc) {
@@ -365,4 +506,10 @@ async function main() {
   }
 }
 
-await main();
+const isMain =
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+
+if (isMain) {
+  await main();
+}
