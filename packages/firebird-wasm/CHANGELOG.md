@@ -4,6 +4,25 @@ All notable changes to `firebird-wasm`. This project follows
 [semantic versioning](https://semver.org/); while the major version is 0 the
 API may still move between minor releases.
 
+## 1.0.0-rc.1 — 2026-12-13
+
+First release candidate for `1.0.0` (published under the `next` npm dist-tag), consolidating **M39** (Release Hardening & API Stability) and **M40** (Optional WASM Engine Packages Split).
+
+### Added
+
+- **Optional WASM Engine Packages & 78%-Smaller Slim Core (`M40`):**
+  - Split the compiled WebAssembly binaries into dedicated packages [`firebird-wasm-engine-st`](https://www.npmjs.com/package/firebird-wasm-engine-st) (default single-threaded engine in `optionalDependencies`) and [`firebird-wasm-engine-mt`](https://www.npmjs.com/package/firebird-wasm-engine-mt) (opt-in multi-threaded `SharedArrayBuffer` / `-pthread` engine), shrinking the core `firebird-wasm` tarball from **8.70 MB → 1.93 MB** packed (**29.15 MB → 9.18 MB** unpacked).
+  - Added `wasmEnginePackage(threads)` and updated `cdnArtifacts()` to point jsDelivr and unpkg URLs directly at `firebird-wasm-engine-{st,mt}@<version>/wasm/`.
+  - Added zero-WASM slim install support (`npm install firebird-wasm --omit=optional`) for Node.js native-driver and CDN-only apps.
+- **29-Subpath API Stability Tiers, `.d.ts` Breaking-Change Gate & TypeScript API Reference (`M39`):**
+  - Classified all 29 export subpaths into **Stable** (14), **Beta** (11), and **Experimental** (4) in `docs/api-stability.md`, locking 4,192 Stable TypeScript declarations in `api-surface.snapshot.json` via `npm run check:api`.
+  - Added static HTML TypeScript API Reference generation (`npm run docs:api` → `/api/` on GitHub Pages), CPU-calibrated WASM benchmark regression gating (`docs/benchmarks.baseline.json`), shared `itWithEngine` / `FB_REQUIRE_ENGINE=1` test harness, Firebird 5.0 LTS required release gating, Node 24 GitHub Actions upgrades, and an automated post-publish `verify-npm` registry smoke test (`npm audit signatures`, CLI, CJS, ESM, live SQL, and `--omit=optional`).
+
+### Fixed
+
+- **PSQL Module Splitting Without `SET TERM` (`#63`):** `db.exec()` / `splitStatements()` now keeps `CREATE` / `ALTER` / `RECREATE` `PROCEDURE`, `FUNCTION`, `TRIGGER`, `PACKAGE`, and `EXECUTE BLOCK` bodies intact even when scripts omit `SET TERM`.
+- **Firebird 5.0 LTS (`ODS 13`) Header Replica Mode (`#61`):** `setWasmDatabaseReplicaMode()` now writes `hdr_flags` (`0x6000` at offset 42) on ODS 13 databases instead of ODS 14's byte-26 `hdr_replica_mode` field.
+
 ## 0.30.1 — 2026-12-07
 
 ### Added

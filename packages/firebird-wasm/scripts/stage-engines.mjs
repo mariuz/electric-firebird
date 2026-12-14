@@ -13,6 +13,13 @@ import { fileURLToPath } from 'node:url';
 
 const coreDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const packagesDir = path.resolve(coreDir, '..');
+const repoDir = path.resolve(packagesDir, '..');
+
+// Keep packages/firebird-wasm/CHANGELOG.md synchronized with root CHANGELOG.md
+const rootChangelog = path.join(repoDir, 'CHANGELOG.md');
+if (fs.existsSync(rootChangelog)) {
+  fs.copyFileSync(rootChangelog, path.join(coreDir, 'CHANGELOG.md'));
+}
 const corePkgPath = path.join(coreDir, 'package.json');
 const corePkg = JSON.parse(fs.readFileSync(corePkgPath, 'utf8'));
 let coreUpdated = false;

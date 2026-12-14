@@ -1,183 +1,88 @@
 # Architecture
 
-electric-firebird is structured as a monorepo with a single published package
-(`firebird-wasm`) that exposes two distinct backends behind a shared async API,
-along with subpath modules for reactive UI frameworks, ORMs/query builders,
-ElectricSQL sync, vector search, and an interactive Web Component REPL.
+`electric-firebird` is a TypeScript + C++/Emscripten monorepo publishing **three coordinated npm packages**:
+
+1. **`firebird-wasm`** (`packages/firebird-wasm`) — Slim dual-ESM + CommonJS TypeScript core (`~1.9 MB` packed) exposing `openDatabase`, `FirebirdBrowser`, `FirebirdLite`, and 29 tree-shakeable subpaths.
+2. **`firebird-wasm-engine-st`** (`packages/firebird-wasm-engine-st`) — Default single-threaded WebAssembly engine (`firebird-embedded-st.{js,wasm}`), installed automatically via `optionalDependencies`.
+3. **`firebird-wasm-engine-mt`** (`packages/firebird-wasm-engine-mt`) — Opt-in multi-threaded (`-pthread` / `SharedArrayBuffer`) WebAssembly engine (`firebird-embedded.{js,wasm}`) for preemptive timeouts.
 
 ---
 
-## High-level diagram
+## High-Level Stack
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│  Application code & Subpath Integrations                    │
-│  (React / Vue / Svelte / Solid / Kysely / Drizzle / Vector) │
-├────────────────────────────┬────────────────────────────────┤
-│  FirebirdLite              │  FirebirdBrowser               │
-│  packages/firebird-wasm/   │  packages/firebird-wasm/       │
-│  src/firebird.ts           │  src/browser/firebird-browser.ts│
-├────────────────────────────┼────────────────────────────────┤
-│  node-firebird-driver-     │  firebird-embedded(-st).wasm   │
-│  native (native bindings)  │  (Emscripten WASM build)       │
-├────────────────────────────┼────────────────────────────────┤
-│  libfbclient.so /          │  Emscripten MEMFS / OPFSVFS    │
-│  fbclient.dll              │  + IndexedDBVFS + AES-256-GCM  │
-└────────────────────────────┴────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────┐
+│  Application Code & Tree-Shakeable Subpaths                      │
+│  (React / Vue / Svelte / Solid / Kysely / Drizzle / Sync / AI)   │
+├──────────────────────────────────────────────────────────────────┤
+│  openDatabase(uri) — Unified Async FirebirdDatabase API          │
+├──────────────────────────────┬───────────────────────────────────┤
+│  FirebirdLite (Node.js)      │  FirebirdBrowser (WASM)           │
+│  src/firebird.ts             │  src/browser/firebird-browser.ts  │
+├──────────────────────────────┼───────────────────────────────────┤
+│  node-firebird-driver-native │  DirectTransport / WorkerTransport│
+│  (N-API C++ addon, optional) │  + FBR\x01 / FBP\x01 binary wire  │
+├──────────────────────────────┼───────────────────────────────────┤
+│  libfbclient.so / .dylib /   │  firebird-wasm-engine-st (or -mt) │
+│  fbclient.dll                │  + OPFSVFS / IndexedDBVFS / MEMFS │
+└──────────────────────────────┴───────────────────────────────────┘
 ```
 
 ---
 
-## Backend 1 — Node.js native driver
+## Backend 1 — WebAssembly Engine (`FirebirdBrowser`)
 
-`FirebirdLite` (`src/firebird.ts`) wraps
-[node-firebird-driver-native](https://github.com/asfernandes/node-firebird-drivers/tree/master/packages/node-firebird-driver-native),
-a high-level async TypeScript API over the Firebird C client library.
+`FirebirdBrowser` runs the embedded Firebird engine inside a Web Worker, browser tab, Edge runtime, or Node.js process without any native libraries:
 
-Key design decisions:
-
-- **Lazy initialisation** — the native client is not loaded and the database is
-  not opened until the first `exec()` / `query()` / `transaction()` call.
-- **Auto-create** — if the database file does not yet exist, `createDatabase()`
-  is called instead of `connect()`.
-- **Auto-committed helpers** — `exec()` and `query()` each manage their own
-  transaction internally; use `transaction()` when you need atomicity across
-  multiple statements.
-- **Isolation mapping** — the `IsolationLevel` strings are mapped to the
-  Firebird-specific `TransactionIsolation` enum values:
-
-  | `IsolationLevel` | Firebird isolation | TPB tag (WASM backend) |
-  |------------------|--------------------|------------------------|
-  | `READ_COMMITTED` | `READ_COMMITTED` | `isc_tpb_read_committed` + `isc_tpb_rec_version` |
-  | `SNAPSHOT` | `SNAPSHOT` | `isc_tpb_concurrency` |
-  | `SNAPSHOT_TABLE_STABILITY` | `CONSISTENCY` | `isc_tpb_consistency` |
-
-  Both backends honour the same options. The browser path builds a transaction
-  parameter buffer through `IXpbBuilder` — see `fb_start_transaction_ex` in
-  `wasm/fb_wasm_api.cpp`, and `src/browser/isolation.ts` for the codes that
-  cross the WASM boundary.
+1. **Engine Resolution (`src/wasm-loader.ts`):** Resolves `firebird-wasm-engine-st` (or `firebird-wasm-engine-mt` when `threads: true`), falling back to local `dist/wasm/` during monorepo development or `cdnArtifacts()` when loaded from jsDelivr/unpkg.
+2. **Binary Wire ABI (`wasm/fb_wasm_api.cpp` ↔ `src/browser/binary-result.ts`):**
+   - Outgoing bound parameters are packed into binary `FBP\x01` / `FBP\x02` buffers (`encodeParams`, `encodeParamRows`).
+   - Incoming result sets and streaming cursors arrive as compact little-endian `FBR\x01` buffers read directly off `HEAPU8` (zero `JSON.parse` overhead, native `BIGINT` / `DOUBLE` / `BOOLEAN` / binary `BLOB` slices, and lossless decimal strings).
+   - JavaScript user-defined SQL functions and procedures (`db.registerFunction` / `db.registerProcedure`) execute synchronously inside Firebird SQL queries through a custom C++ `IExternalEngine` bridge (`ENGINE JS`).
+   - Native changelog replication (`"FBCHANGELOG\0"`) hooks directly into `IAttachment::createReplicator`.
+3. **Storage & Security (`src/browser/`):**
+   - `OPFSVFS` (`opfs://`): Direct synchronous block I/O in a Web Worker via `FileSystemSyncAccessHandle`.
+   - `IndexedDBVFS` (`idb://`): Stores 8 KiB Firebird pages individually and flushes only dirty pages per commit.
+   - `MEMFS` (`memory://`): Ephemeral in-memory database.
+   - Optional WebCrypto **AES-256-GCM** page encryption (`src/browser/page-crypto.ts`), Copy-on-Write snapshots, and multi-tab Web Lock / `BroadcastChannel` leader election.
 
 ---
 
-## Backend 2 — Browser WASM engine
+## Backend 2 — Node.js Native Driver (`FirebirdLite`)
 
-`FirebirdBrowser` (`src/browser/firebird-browser.ts`) runs the Firebird
-Embedded engine entirely in the browser tab or Web Worker.
+`FirebirdLite` (`src/firebird.ts`) wraps `node-firebird-driver-native` behind the same `query()`, `exec()`, `execute()`, `prepare()`, `queryStream()`, `transaction()`, and `introspect()` API:
 
-### Initialisation sequence
-
-```
-FirebirdBrowser.ensureReady()
-  └─ loadFirebirdWasm()          ← src/wasm-loader.ts
-       └─ createFirebirdModule() ← firebird-embedded(-st).js (Emscripten factory)
-  └─ mod.FS.mkdir('/data')
-  └─ IndexedDBVFS.open(dbName) or OPFSVFS.open(dbName)
-  └─ syncWithEmscriptenFS('populate', ...)
-       └─ reads pages (and decrypts if AES-256-GCM encryptionKey is set) → MEMFS
-  └─ mod._fb_init()
-  └─ mod._fb_attach_database() or _fb_create_database()
-```
-
-### Persistence sequence
-
-```
-FirebirdBrowser.persist()
-  └─ IndexedDBVFS.syncWithEmscriptenFS('persist', ...) or OPFSVFS.importDatabase()
-       └─ FS.readFile(dbPath)          ← database pages
-       └─ writes dirty pages (optionally AES-256-GCM encrypted) to IndexedDB or OPFS
-```
-
-### WASM C API & Binary Result ABI
-
-The TypeScript layer communicates with the compiled engine through a flat C
-API exported from `wasm/fb_wasm_api.cpp`:
-
-| C function | Purpose |
-|------------|---------|
-| `fb_init()` / `fb_shutdown()` | Initialise / shut down the embedded engine |
-| `fb_create_database(path)` | Create a new `.fdb` file |
-| `fb_attach_database(path)` | Open an existing `.fdb` file |
-| `fb_detach_database(handle)` | Close a database |
-| `fb_execute(handle, tx, sql)` | Execute DDL / DML |
-| `fb_query_params_bin(handle, tx, sql, params)` | Execute SELECT, return `FBR\x01` binary buffer |
-| `fb_prepare` / `fb_stmt_cursor_open` / `fb_cursor_fetch_bin` | Reusable prepared statements & streaming binary cursors |
-| `fb_blob_create` / `fb_blob_open` / `fb_blob_read` / `fb_blob_write` | Chunked BLOB streaming |
-| `fb_js_udr_set_dispatcher` | Register JavaScript callback for `ENGINE JS` UDR functions & procedures |
-| `fb_replicate_changelog` / `fb_set_replica_mode` | Replay `"FBCHANGELOG\0"` segments via `IAttachment::createReplicator` (`IReplicator`) & toggle replica mode |
-| `fb_start_transaction_ex(handle, isolation, readOnly)` | Begin a transaction |
-| `fb_commit(txHandle)` / `fb_rollback(txHandle)` | Commit / Rollback |
-| `fb_cancel_operation(handle, kind)` | Abort an in-flight statement |
-
-Results from `fb_query_params_bin` and `fb_cursor_fetch_bin` use a compact
-little-endian binary wire format (`FBR\x01`) decoded directly from `HEAPU8` by
-`decodeBinaryResult()` (`src/browser/binary-result.ts`), avoiding `JSON.parse`
-overhead and keeping `BIGINT`, `DOUBLE PRECISION`, `BOOLEAN`, and binary
-`BLOB` / `OCTETS` payloads in native binary form.
-
-### Storage engines (`IndexedDBVFS`, `OPFSVFS`, `memory://`)
-
-- **`IndexedDBVFS`** (`src/browser/indexeddb-vfs.ts`) — stores each Firebird
-  page (default 8 KiB) as a separate IndexedDB record keyed by page number,
-  rewriting only dirty pages on `persist()`. Supports Copy-on-Write (CoW)
-  in-memory page snapshots (`createSnapshot`, `restoreSnapshot`, `forkTo`) and
-  optional WebCrypto AES-256-GCM per-page encryption (`src/browser/page-crypto.ts`).
-- **`OPFSVFS`** (`src/browser/opfs-vfs.ts`) — direct block-level page I/O over
-  the Origin Private File System (`FileSystemSyncAccessHandle` in Workers with
-  async OPFS file fallback), plus the same CoW snapshot and AES-256-GCM page
-  encryption capabilities.
-- **`memory://`** — ephemeral in-memory database on Emscripten `MEMFS`.
+- **Lazy connection & auto-create:** Connects on first query, creating the `.fdb` database file automatically if it does not yet exist.
+- **Unified transaction isolation:** Maps `READ_COMMITTED` (`isc_tpb_read_committed` + `isc_tpb_rec_version`), `SNAPSHOT` (`isc_tpb_concurrency`), and `SNAPSHOT_TABLE_STABILITY` (`isc_tpb_consistency`) identically across both native and WASM backends.
 
 ---
 
-## Repository layout
+## Repository Layout
 
 ```
 electric-firebird/
-├── docs/                        ← this documentation
-├── demo/                        ← interactive playground published to GitHub Pages
-├── examples/                    ← Vite, webpack, and ElectricSQL example apps
-├── e2e/                         ← Playwright end-to-end tests
+├── docs/                             ← Guides, architecture, stability & roadmap
+├── demo/                             ← SQL Console & 32-scenario Simulator (GitHub Pages)
+├── examples/                         ← Node/WASM starters + Vite, Webpack & Electric apps
+├── e2e/                              ← Playwright browser, demo & server E2E suites
 ├── packages/
-│   └── firebird-wasm/
-│       ├── bench/               ← decode benchmark & CI regression guard
-│       ├── src/
-│       │   ├── __tests__/       ← Vitest unit & WASM integration tests
-│       │   ├── browser/         ← FirebirdBrowser, IndexedDBVFS, OPFSVFS, binary ABI
-│       │   ├── drizzle/         ← Drizzle-style query builder & schema codegen
-│       │   ├── electric/        ← ElectricSQL client shape sync & write queue
-│       │   ├── electric-server/ ← Firebird-backed Electric shape server
-│       │   ├── frameworks/      ← Shared reactive query-store core
-│       │   ├── fts/             ← Okapi BM25 full-text search, stemming UDRs & RRF hybrid search
-│       │   ├── kysely/          ← Kysely dialect & TypeScript schema codegen
-│       │   ├── react/           ← React hooks & provider
-│       │   ├── repl/            ← <firebird-repl> Web Component + 5-tab Inspector
-│       │   ├── replication/     ← Logical/journal & native FBCHANGELOG replication
-│       │   ├── rxdb/            ← RxDB storage adapter
-│       │   ├── solid/           ← SolidJS hooks & context
-│       │   ├── svelte/          ← Svelte 5 context & reactive stores
-│       │   ├── tanstack/        ← TanStack Query & TanStack DB adapters
-│       │   ├── vector/          ← Vector embeddings codec, HNSW ANN index, UDRs & search
-│       │   ├── vue/             ← Vue 3 composables & provider
-│       │   ├── firebird.ts      ← FirebirdLite (Node.js backend)
-│       │   ├── index.ts         ← Node.js entry point
-│       │   ├── types.ts         ← Shared TypeScript types
-│       │   └── wasm-loader.ts   ← WASM module loader & ICU locale loader
-│       └── wasm/
-│           ├── build.sh         ← Emscripten build script (Firebird 5.0 LTS & 6.0)
-│           ├── CMakeLists.txt   ← CMake build configuration
-│           ├── fb_wasm_api.cpp  ← Exported C API & ENGINE JS IExternalEngine
-│           └── fb_wasm_stubs.cpp ← Minimal browser platform stubs
-├── package.json                 ← Workspace root
-└── tsconfig.json
+│   ├── firebird-wasm/                ← Core TypeScript package (dual CJS dist/ + ESM dist/esm/)
+│   │   ├── bench/                    ← Decode microbenchmarks & CI ratio guard
+│   │   ├── scripts/                  ← ESM builder, API surface gate, size/bundle checks & benchmarks
+│   │   ├── src/                      ← Modular TypeScript sources (every file < 1,000 lines)
+│   │   └── wasm/                     ← Emscripten CMake build, C++ bridge & patches
+│   ├── firebird-wasm-engine-st/      ← Single-threaded WASM engine package
+│   └── firebird-wasm-engine-mt/      ← Multi-threaded WASM engine package
+└── .github/workflows/                ← CI, E2E, WASM build + OIDC npm release & Pages deploy
 ```
 
 ---
 
-## CI
+## CI & Release Pipelines
 
-| Workflow | Trigger | What it does |
-|----------|---------|-------------|
-| `ci.yml` | push / PR | TypeScript build, Vitest unit tests, decode benchmark, and Node driver tests against Firebird 3, 4 and 5 |
-| `e2e.yml` | push / PR | Playwright browser tests and Node e2e tests against Firebird |
-| `build-wasm.yml` | push / PR | Compiles Firebird to WASM (single-threaded & threaded) and runs the real-engine Vitest & Playwright suites |
-| `deploy-demo.yml` | push to `main` | Builds and deploys the interactive playground to GitHub Pages |
+| Workflow | Trigger | Role |
+|----------|---------|------|
+| `ci.yml` | push / PR | Dual CJS+ESM build, ESLint, `.d.ts` API stability check (`check:api`), Vitest unit tests, decode benchmark, Simulator E2E, and Firebird 3/4/5 native server matrix |
+| `e2e.yml` | push / PR | Playwright browser and server-backed end-to-end suites |
+| `build-wasm.yml` | push / PR / `v*` tag | Compiles Firebird 6.0 & 5.0 LTS to WASM, checks WASM/tarball budgets & benchmarks, runs real-WASM Playwright + starter examples, publishes all 3 npm packages via OIDC Trusted Publishing, and runs the post-publish `verify-npm` smoke test |
+| `deploy-demo.yml` | after `Build WASM` on `main` | Deploys the SQL Console, Replication Simulator, and `/api/` TypeScript Reference to GitHub Pages |

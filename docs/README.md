@@ -1,70 +1,51 @@
 # electric-firebird Documentation
 
-**electric-firebird** (`firebird-wasm`) brings the [Firebird](https://firebirdsql.org) embedded SQL database engine to both the browser (via WebAssembly) and Node.js — inspired by [PGlite](https://pglite.dev) for PostgreSQL.
+**electric-firebird** (`firebird-wasm`) runs the [Firebird](https://firebirdsql.org) SQL database engine in **WebAssembly** (browsers, Web Workers, Edge runtimes, and Node.js) and natively in Node.js — with an async TypeScript API inspired by [PGlite](https://pglite.dev).
 
-## Contents
+---
+
+## Start Here
+
+| Guide | What You'll Learn |
+|-------|-------------------|
+| [Installation](./installation.md) | Choosing between `npm i firebird-wasm`, `firebird-wasm-engine-mt`, and `--omit=optional` |
+| [Integration Guide](./integration.md) | Web Workers, CDN vs self-hosted WASM, Vite/Webpack/Next.js, exact types, transactions & troubleshooting |
+| [Runnable Examples](../examples/README.md) | Copy-pasteable Node/WASM scripts, browser bundler apps, and full-stack ElectricSQL sync |
+
+## Core Guides
+
+| Guide | What You'll Learn |
+|-------|-------------------|
+| [Browser Storage, Encryption & Snapshots](./browser.md) | `opfs://` vs `idb://` vs `memory://`, AES-256-GCM encryption at rest, snapshots, branching & multi-tab sharing |
+| [Database Replication & Local-First Sync](./replication.md) | `syncDatabases()`, logical & native `"FBCHANGELOG\0"` replication, CRDTs, S3/R2 WAL PITR, and multi-node topologies |
+| [Engine Builds: Single-Threaded vs Threaded](./builds.md) | When to stick with the zero-COOP/COEP default (`firebird-wasm-engine-st`) vs opting into pthreads (`firebird-wasm-engine-mt`) |
+
+## API Reference & Performance
+
+| Resource | Description |
+|----------|-------------|
+| [Searchable TypeScript API Reference ↗](https://mariuz.github.io/electric-firebird/api/) | Interactive HTML reference covering all 29 subpaths, stability badges, and `.d.ts` signatures |
+| [Markdown API Reference](./api.md) | Narrative examples and type definitions for `openDatabase`, `FirebirdBrowser`, `FirebirdLite`, and subpath modules |
+| [API Stability & Deprecation Policy](./api-stability.md) | **Stable** / **Beta** / **Experimental** subpath classification and CI `.d.ts` breaking-change rules |
+| [Benchmarks & Bundle Footprint](./benchmarks.md) | Reproducible WASM SQL, columnar Arrow/Parquet, vector ANN, and tree-shaken bundle sizes |
+
+## Architecture, Internals & Operations
 
 | Document | Description |
 |----------|-------------|
-| [Installation](./installation.md) | Installing `firebird-wasm` for browser-only or Node.js projects, and building from source |
-| [Integration Guide](./integration.md) | Putting the engine into your app: Workers, Vite/webpack/Next.js, frameworks, ORMs, and pitfalls |
-| [API Reference](./api.md) | Full reference for `FirebirdBrowser`, `FirebirdLite`, streams, snapshots, UDRs, and all subpath modules |
-| [Browser / WASM](./browser.md) | Storage backends (`IndexedDBVFS`, `opfs://`, `memory://`), AES-256-GCM encryption, CoW branching, and multi-tab sharing |
-| [Engine Builds](./builds.md) | Comparing the default single-threaded build (`firebird-embedded-st`) and the threaded build (`firebird-embedded`) |
-| [Database Replication](./replication.md) | Logical/journal & native Firebird engine replication, CRDTs, multi-node mesh/hub, DLQ, PITR archives, and time-travel |
-| [Architecture](./architecture.md) | How the WASM C++ bridge, binary wire protocol (`FBR\x01`), VFS layers, and Node.js driver fit together |
-| [Benchmarks](./benchmarks.md) | Reproducible WASM SQL, columnar Arrow/Parquet, vector ANN, and tree-shaken bundle footprint report |
-| [How It Was Ported](./porting.md) | Engineering deep dive: porting Firebird C++ to 32-bit WebAssembly with Emscripten |
-| [Roadmap](./roadmap.md) | Milestone history (`M0`–`M38`), PGlite feature comparison, and architecture notes |
-| [Contributing](./contributing.md) | Development setup, testing suites, benchmarks, and coding guidelines |
-| [Releasing](./releasing.md) | Pre-publish engine verification and npm release workflow |
+| [Architecture](./architecture.md) | How the 3 published packages, `FBR\x01` binary ABI, VFS storage layers, and Node driver fit together |
+| [How Firebird Was Ported to WASM](./porting.md) | Engineering deep dive into 32-bit `wasm32` memory alignment, Emscripten `mmap` events, and embedded ICU collations |
+| [Roadmap](./roadmap.md) | Milestone history (`M0`–`M40`) and PGlite capability comparison |
+| [Contributing](./contributing.md) | Local development setup, shared `itWithEngine` test harness, and benchmarks |
+| [Releasing](./releasing.md) | Automated GitHub Actions OIDC Trusted Publishing and post-publish verification |
 | [Changelog](../CHANGELOG.md) | Release history |
 
-## At a glance
+---
 
-### Browser (WebAssembly + IndexedDB / OPFS / Memory)
+## Published npm Packages
 
-```ts
-import { FirebirdBrowser } from 'firebird-wasm/browser';
-
-const db = new FirebirdBrowser('mydb', {
-  worker: new Worker(new URL('./engine-worker.js', import.meta.url)),
-});
-
-await db.exec('CREATE TABLE items (id INTEGER PRIMARY KEY, name VARCHAR(100))');
-await db.exec('INSERT INTO items VALUES (?, ?)', [1, 'hello']);
-
-const { rows } = await db.query('SELECT * FROM items WHERE id = ?', [1]);
-console.log(rows); // [{ ID: 1, NAME: 'hello' }]
-
-await db.close();
-```
-
-### Node.js (Native Firebird client / Embedded)
-
-```ts
-import { FirebirdLite } from 'firebird-wasm';
-
-const db = new FirebirdLite('/tmp/my-app.fdb', {
-  username: 'SYSDBA',
-  password: 'masterkey',
-});
-
-await db.exec('CREATE TABLE items (id INTEGER PRIMARY KEY, name VARCHAR(100))');
-await db.query('INSERT INTO items VALUES (?, ?)', [1, 'hello']);
-
-const result = await db.query('SELECT * FROM items');
-console.log(result.rows); // [{ ID: 1, NAME: 'hello' }]
-
-await db.close();
-```
-
-## Packages
-
-| Package | Description |
-|---------|-------------|
-| [`firebird-wasm`](../packages/firebird-wasm) | Published npm package — WebAssembly browser engine, Node.js native driver, and ecosystem adapters |
-
-## License
-
-Apache-2.0
+| Package | Role |
+|---------|------|
+| [`firebird-wasm`](../packages/firebird-wasm) | Core TypeScript/JS library (`~1.9 MB` packed dual ESM + CJS across 29 subpaths) |
+| [`firebird-wasm-engine-st`](../packages/firebird-wasm-engine-st) | Default single-threaded WASM engine (`optionalDependencies` — works everywhere without COOP/COEP) |
+| [`firebird-wasm-engine-mt`](../packages/firebird-wasm-engine-mt) | Optional multi-threaded (`-pthread` / `SharedArrayBuffer`) WASM engine |
