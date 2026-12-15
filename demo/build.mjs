@@ -85,6 +85,28 @@ async function main() {
     prelude + workerBundle.outputFiles[0].text,
   );
 
+  // ── Dedicated multi-threaded Worker (/multithreaded/) ───────────────────
+  // Lives inside /multithreaded/ so the scoped COOP/COEP Service Worker
+  // (multithreaded/coi-sw.js) controls both this Worker and the 32 pthread
+  // sub-workers Emscripten spawns from `self.location.href`, while reusing the
+  // root firebird-embedded.{js,wasm} binaries without duplicating 10 MB.
+  const mtOut = path.join(OUT, 'multithreaded');
+  fs.mkdirSync(mtOut, { recursive: true });
+  const mtPrelude = [
+    "importScripts(new URL('../firebird-embedded.js', self.location.href).href);",
+    "if (self.name !== 'em-pthread') {",
+    '  self.FIREBIRD_WORKER_OPTIONS = {',
+    "    locateFile: (file) => new URL('../' + file, self.location.href).href,",
+    '    threads: true,',
+    '  };',
+    '}',
+    '',
+  ].join('\n');
+  fs.writeFileSync(
+    path.join(mtOut, 'firebird-engine-worker.js'),
+    `${mtPrelude}if (self.name !== 'em-pthread') {\n${workerBundle.outputFiles[0].text}\n}\n`,
+  );
+
   // ── The compiled engine ─────────────────────────────────────────────────
   const artifacts = [
     'firebird-embedded.js', 'firebird-embedded.wasm',
@@ -104,9 +126,15 @@ async function main() {
     fs.copyFileSync(path.join(WASM_DIR, file), path.join(OUT, file));
   }
 
-  // ── Static files ────────────────────────────────────────────────────────
-  for (const file of fs.readdirSync(PUBLIC)) {
-    fs.copyFileSync(path.join(PUBLIC, file), path.join(OUT, file));
+  // ── Static files (including subdirectories such as multithreaded/) ──────
+  fs.cpSync(PUBLIC, OUT, { recursive: true });
+
+  // ── TypeScript API reference (/api/) when declarations are built ────────
+  if (fs.existsSync(path.join(PKG, 'dist', 'index.d.ts'))) {
+    const { generateApiDocs } = await import(
+      new URL('../packages/firebird-wasm/scripts/generate-api-docs.mjs', import.meta.url).href
+    );
+    generateApiDocs({ outDir: path.join(OUT, 'api'), quiet: true });
   }
 
   // Pages runs the site through Jekyll by default, which skips files and
@@ -114,13 +142,24 @@ async function main() {
   // today, but the failure mode is a silently missing asset, so opt out.
   fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
 
-  const total = fs
-    .readdirSync(OUT)
-    .reduce((sum, f) => sum + fs.statSync(path.join(OUT, f)).size, 0);
+  const total = sumDirectoryBytes(OUT);
   console.log(
     `demo site → ${path.relative(process.cwd(), OUT)} ` +
       `(${(total / 1024 / 1024).toFixed(1)} MB)`,
   );
+}
+
+function sumDirectoryBytes(dir) {
+  let total = 0;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      total += sumDirectoryBytes(full);
+    } else {
+      total += fs.statSync(full).size;
+    }
+  }
+  return total;
 }
 
 // ---------------------------------------------------------------------------
@@ -158,8 +197,13 @@ function serve(port) {
       return;
     }
 
-    if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+    if (!fs.existsSync(file)) {
       res.writeHead(404).end('not found');
+      return;
+    }
+
+    if (fs.statSync(file).isDirectory()) {
+      res.writeHead(301, { Location: `${url.pathname}/${url.search}` }).end();
       return;
     }
 

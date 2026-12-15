@@ -2,6 +2,8 @@
 
 **electric-firebird** (`firebird-wasm`) runs the [Firebird](https://firebirdsql.org) SQL database engine in **WebAssembly** (browsers, Web Workers, Edge runtimes, and Node.js) and natively in Node.js — with an async TypeScript API inspired by [PGlite](https://pglite.dev).
 
+**[Live SQL Console (ST) ↗](https://mariuz.github.io/electric-firebird/)** · **[Live SQL Console (MT / SharedArrayBuffer) ↗](https://mariuz.github.io/electric-firebird/multithreaded/)** · **[Replication Simulator ↗](https://mariuz.github.io/electric-firebird/replication.html)** · **[TypeScript API Reference ↗](https://mariuz.github.io/electric-firebird/api/)**
+
 ---
 
 ## Start Here

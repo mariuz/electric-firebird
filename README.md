@@ -2,7 +2,7 @@
 
 Run the real [Firebird](https://firebirdsql.org) SQL engine embedded in **WebAssembly** (browsers, Web Workers, Edge runtimes, and Node.js) or connected natively to a Firebird server — with an async TypeScript API inspired by [PGlite](https://pglite.dev).
 
-**[SQL Console Demo →](https://mariuz.github.io/electric-firebird/)** · **[Replication Simulator →](https://mariuz.github.io/electric-firebird/replication.html)** · **[TypeScript API Reference →](https://mariuz.github.io/electric-firebird/api/)** · **[Documentation Hub →](./docs/README.md)**
+**[SQL Console (Single-Threaded) →](https://mariuz.github.io/electric-firebird/)** · **[SQL Console (Multi-Threaded) →](https://mariuz.github.io/electric-firebird/multithreaded/)** · **[Replication Simulator →](https://mariuz.github.io/electric-firebird/replication.html)** · **[TypeScript API Reference →](https://mariuz.github.io/electric-firebird/api/)** · **[Documentation Hub →](./docs/README.md)**
 
 ---
 

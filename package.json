@@ -12,7 +12,7 @@
     "lint": "npm run lint --workspaces --if-present",
     "build:demo": "node demo/build.mjs",
     "demo": "node demo/build.mjs --serve",
-    "test:demo": "npm --prefix e2e exec -- playwright test --config playwright.demo.config.ts"
+    "test:demo": "npm run test:demo -w e2e"
   },
   "devDependencies": {
     "esbuild": "^0.23.1"

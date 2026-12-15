@@ -165,8 +165,9 @@ export function generateApiDocs({ outDir = defaultOutDir, quiet = false } = {}) 
     <h1>firebird-wasm</h1>
     <div class="meta">v${escapeHtml(version)} · ${sections.length} subpaths · ${totalSymbols} exports</div>
     <div class="top-links" style="margin-bottom:12px;">
-      <a href="../index.html">SQL Demo</a>
-      <a href="../replication.html">Simulator</a>
+      <a href="../index.html">SQL Console (ST)</a>
+      <a href="../multithreaded/">SQL Console (MT)</a>
+      <a href="../replication.html">Replication</a>
     </div>
     <input id="search" type="search" placeholder="Filter symbols (e.g. openDatabase)..." />
     <nav>${navLinks}</nav>

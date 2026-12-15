@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Firebird in the browser (Multi-Threaded) — pthreads + SharedArrayBuffer</title>
+    <meta
+      name="description"
+      content="Run the multi-threaded (-pthread / SharedArrayBuffer) Firebird embedded WebAssembly database engine in your browser via a scoped COOP/COEP Service Worker."
+    />
+    <link rel="stylesheet" href="../demo.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🔥</text></svg>"
+    />
+  </head>
+  <body data-engine="multithreaded">
+    <header class="masthead">
+      <div class="masthead-text">
+        <h1>Firebird, in your browser (Multi-Threaded)</h1>
+        <p>
+          The full <code>-pthread</code> Firebird WebAssembly engine backed by
+          <code>SharedArrayBuffer</code>, dedicated <code>SuperServer</code> cache,
+          MVCC garbage-collector, and <code>Jrd::EventManager</code> worker threads —
+          isolated via a Service Worker scoped exclusively to <code>/multithreaded/</code>.
+        </p>
+        <nav class="site-nav" aria-label="Demo pages">
+          <a href="../index.html">SQL Console (Single-Threaded)</a>
+          <a href="./index.html" aria-current="page">SQL Console (Multi-Threaded)</a>
+          <a href="../replication.html">Replication Simulator</a>
+          <a href="../api/">API Reference</a>
+        </nav>
+        <div class="runtime-strip" aria-label="Multi-threaded runtime diagnostics">
+          <span class="runtime-pill" id="coi-badge">crossOriginIsolated: checking…</span>
+          <span class="runtime-pill" id="sab-badge">SharedArrayBuffer: checking…</span>
+          <span class="runtime-pill" id="engine-badge" data-ok="true">binary: firebird-embedded.wasm (-pthread)</span>
+        </div>
+      </div>
+      <div class="status" id="status" data-state="booting">
+        <span class="status-dot"></span>
+        <span class="status-text" id="status-text">Starting the engine…</span>
+      </div>
+    </header>
+
+    <main>
+      <aside class="examples">
+        <h2>Examples</h2>
+        <p class="examples-hint">
+          Start at the top to create the tables, or try the multi-threaded
+          <code>SharedArrayBuffer</code>, <code>POST_EVENT</code>, and page-diff examples directly.
+        </p>
+        <ol id="example-list"></ol>
+
+        <div class="persistence">
+          <h3>Dedicated IndexedDB Store</h3>
+          <p>
+            This multi-threaded console persists to its own IndexedDB database
+            (<code>firebird_demo_mt</code>) so it never collides with the
+            single-threaded playground.
+          </p>
+          <button type="button" id="reset" class="ghost">
+            Delete the database
+          </button>
+        </div>
+      </aside>
+
+      <section class="console">
+        <div class="editor-wrap">
+          <label class="field-label" for="sql">SQL / JavaScript</label>
+          <textarea
+            id="sql"
+            spellcheck="false"
+            aria-label="SQL to run"
+            placeholder="SELECT 'hello' FROM RDB$DATABASE"
+          ></textarea>
+
+          <div class="params-row">
+            <label class="field-label" for="params">
+              Parameters
+              <span class="field-hint">JSON array, bound to <code>?</code></span>
+            </label>
+            <input
+              id="params"
+              type="text"
+              spellcheck="false"
+              placeholder="[]"
+              aria-label="Query parameters as a JSON array"
+            />
+          </div>
+
+          <div class="actions">
+            <button type="button" id="run" class="primary" disabled>
+              Run <kbd>Ctrl</kbd>+<kbd>Enter</kbd>
+            </button>
+            <span class="timing" id="timing"></span>
+          </div>
+        </div>
+
+        <div class="result" id="result" aria-live="polite">
+          <p class="placeholder">Results appear here.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p>
+        <a href="../index.html">← Single-Threaded Console (No COOP/COEP)</a>
+        · <a href="../replication.html">Replication Simulator &amp; Demo</a>
+        · <a href="../api/">TypeScript API Reference</a>
+        · <a href="https://github.com/mariuz/electric-firebird">Source on GitHub</a>
+      </p>
+      <p class="footnote" id="isolation-note"></p>
+    </footer>
+
+    <script type="module" src="../demo.js"></script>
+  </body>
+</html>

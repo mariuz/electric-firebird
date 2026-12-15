@@ -859,6 +859,20 @@ const journalCountBadge = document.getElementById('journal-count-badge');
 const topologyBadge = document.getElementById('topology-badge');
 const linkArrow = document.getElementById('link-arrow');
 const linkStats = document.getElementById('link-stats');
+const activeScenarioBadgeEl = document.getElementById('active-scenario-badge');
+const latestEventPreviewEl = document.getElementById('latest-event-preview');
+const convergenceBadgeEl = document.getElementById('convergence-badge');
+const scenarioSearchInput = document.getElementById('scenario-search');
+const scenarioCountBadgeEl = document.getElementById('scenario-count-badge');
+
+const INSPECTOR_TAB_BUTTONS = {
+  setup: 'show-setup-code',
+  trigger: 'show-trigger-ddl',
+  hex: 'show-binary-hex',
+  fbchangelog: 'show-fbchangelog',
+  encrypted: 'show-encrypted-hex',
+  'mesh-dlq': 'show-mesh-dlq',
+};
 
 function logEvent(html, isConflict = false) {
   const div = document.createElement('div');
@@ -866,6 +880,9 @@ function logEvent(html, isConflict = false) {
   const time = new Date().toLocaleTimeString([], { hour12: false });
   div.innerHTML = `[${time}] ${html}`;
   eventFeedEl.prepend(div);
+  if (latestEventPreviewEl) {
+    latestEventPreviewEl.innerHTML = html;
+  }
 }
 
 function getActiveRowFilterPredicate() {
@@ -1382,6 +1399,15 @@ function formatMeshAndDlqInspector(allEntries = []) {
 }
 
 async function updateCodeInspector(allEntries = []) {
+  for (const [tabKey, btnId] of Object.entries(INSPECTOR_TAB_BUTTONS)) {
+    const btn = document.getElementById(btnId);
+    if (btn) {
+      const isActive = tabKey === activeCodeTab;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-pressed', String(isActive));
+    }
+  }
+
   if (activeCodeTab === 'setup') {
     codeInspectorEl.textContent = getSetupCodeSnippet();
   } else if (activeCodeTab === 'trigger') {
@@ -1483,6 +1509,8 @@ function renderTaskTable(tbody, rows) {
   }
   for (const r of rows) {
     const tr = document.createElement('tr');
+    const prioRaw = String(r.PRIORITY ?? '');
+    const prioKey = prioRaw.split(/\s+/)[0].toUpperCase();
     const secretCell =
       r.SECRET_HASH !== undefined && r.SECRET_HASH !== null
         ? `<code>${escapeHtml(String(r.SECRET_HASH))}</code>`
@@ -1490,8 +1518,8 @@ function renderTaskTable(tbody, rows) {
     tr.innerHTML = `
       <td>${r.ID}</td>
       <td><span class="badge">${escapeHtml(String(r.TENANT_ID ?? 'acme'))}</span></td>
-      <td>${escapeHtml(String(r.TITLE ?? ''))}</td>
-      <td><span class="badge">${escapeHtml(String(r.PRIORITY ?? ''))}</span></td>
+      <td class="title-cell">${escapeHtml(String(r.TITLE ?? ''))}</td>
+      <td><span class="badge prio-${escapeHtml(prioKey)}">${escapeHtml(prioRaw)}</span></td>
       <td><strong>${Number(r.STOCK ?? 0)}</strong></td>
       <td><code>${escapeHtml(String(r.TAGS ?? ''))}</code></td>
       <td>${Number(r.DONE) ? '✓ Done' : '○ Open'}</td>
@@ -1510,8 +1538,39 @@ function escapeHtml(str) {
 }
 
 async function renderAll() {
-  renderTaskTable(primaryRowsEl, primaryDb.tables.get('TASKS') || []);
-  renderTaskTable(replicaRowsEl, replicaDb.tables.get('TASKS') || []);
+  const pRows = primaryDb.tables.get('TASKS') || [];
+  const rRows = replicaDb.tables.get('TASKS') || [];
+  renderTaskTable(primaryRowsEl, pRows);
+  renderTaskTable(replicaRowsEl, rRows);
+
+  if (convergenceBadgeEl) {
+    const stripProjection = (list) =>
+      list.map((r) => ({
+        ID: r.ID,
+        TENANT_ID: r.TENANT_ID,
+        TITLE: r.TITLE,
+        PRIORITY: r.PRIORITY,
+        STOCK: r.STOCK,
+        TAGS: r.TAGS,
+        DONE: r.DONE,
+      }));
+    const exactMatch =
+      pRows.length === rRows.length &&
+      JSON.stringify(stripProjection(pRows)) === JSON.stringify(stripProjection(rRows));
+    const filteredActive = tenantFilterSelect.value !== 'all';
+    if (exactMatch) {
+      convergenceBadgeEl.className = 'badge ok';
+      convergenceBadgeEl.textContent = `✓ Converged (${pRows.length} = ${rRows.length} rows)`;
+    } else if (filteredActive && isOnline) {
+      convergenceBadgeEl.className = 'badge accent';
+      convergenceBadgeEl.textContent = `◈ Filtered Projection (${pRows.length} → ${rRows.length} rows)`;
+    } else {
+      convergenceBadgeEl.className = 'badge warn';
+      convergenceBadgeEl.textContent = isOnline
+        ? `⚡ Sync Pending (${pRows.length} vs ${rRows.length} rows)`
+        : `⚡ Partitioned (${pRows.length} vs ${rRows.length} rows)`;
+    }
+  }
 
   const primaryLsn = await replicator.primaryPublication.currentLsn();
   const watermarkLsn = await replicator.replicaSubscription.getWatermark();
@@ -1648,8 +1707,76 @@ resetSimBtn.addEventListener('click', () => {
   isOnline = true;
   toggleNetworkBtn.textContent = '● Link Online (Auto-Sync)';
   toggleNetworkBtn.className = 'btn-sm online';
+  if (activeScenarioBadgeEl) {
+    activeScenarioBadgeEl.textContent = 'Interactive Sandbox';
+  }
+  for (const card of document.querySelectorAll('.scenario-card')) {
+    card.setAttribute('aria-pressed', 'false');
+  }
   void initSimulator();
 });
+
+const clearFeedBtn = document.getElementById('clear-event-feed');
+if (clearFeedBtn) {
+  clearFeedBtn.addEventListener('click', () => {
+    eventFeedEl.innerHTML = '';
+    logEvent('Cleared replication event log.');
+  });
+}
+
+const copyInspectorBtn = document.getElementById('copy-inspector-btn');
+if (copyInspectorBtn) {
+  copyInspectorBtn.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(codeInspectorEl.textContent || '');
+      const prev = copyInspectorBtn.textContent;
+      copyInspectorBtn.textContent = 'Copied ✓';
+      setTimeout(() => {
+        copyInspectorBtn.textContent = prev;
+      }, 1400);
+    } catch {
+      // Clipboard unavailable in unprivileged context
+    }
+  });
+}
+
+// Scenario Category Tabs & Live Keyword Filter
+let activeScenarioCategory = 'all';
+
+function applyScenarioFilter() {
+  const query = (scenarioSearchInput?.value || '').trim().toLowerCase();
+  const cards = document.querySelectorAll('.scenario-card');
+  let visible = 0;
+
+  for (const card of cards) {
+    const cat = card.getAttribute('data-category') || 'all';
+    const catMatches = activeScenarioCategory === 'all' || cat === activeScenarioCategory;
+    const textMatches = !query || (card.textContent || '').toLowerCase().includes(query);
+    const show = catMatches && textMatches;
+    card.hidden = !show;
+    if (show) visible++;
+  }
+
+  if (scenarioCountBadgeEl) {
+    scenarioCountBadgeEl.textContent = `Showing ${visible} of ${cards.length}`;
+  }
+}
+
+for (const tabBtn of document.querySelectorAll('.scenario-cat-btn')) {
+  tabBtn.addEventListener('click', () => {
+    activeScenarioCategory = tabBtn.getAttribute('data-category') || 'all';
+    for (const b of document.querySelectorAll('.scenario-cat-btn')) {
+      const isSelected = b === tabBtn;
+      b.classList.toggle('active', isSelected);
+      b.setAttribute('aria-pressed', String(isSelected));
+    }
+    applyScenarioFilter();
+  });
+}
+
+if (scenarioSearchInput) {
+  scenarioSearchInput.addEventListener('input', applyScenarioFilter);
+}
 
 // Slot management buttons
 document
@@ -1893,6 +2020,13 @@ document
 for (const btn of document.querySelectorAll('.scenario-card')) {
   btn.addEventListener('click', async () => {
     const kind = btn.getAttribute('data-scenario');
+    for (const c of document.querySelectorAll('.scenario-card')) {
+      c.setAttribute('aria-pressed', String(c === btn));
+    }
+    const heading = btn.querySelector('strong')?.textContent?.trim();
+    if (activeScenarioBadgeEl && heading) {
+      activeScenarioBadgeEl.textContent = heading;
+    }
 
     if (kind === 'stream') {
       const id = nextTaskId++;

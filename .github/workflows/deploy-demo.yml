@@ -59,23 +59,51 @@ jobs:
           TRIGGERING_RUN: ${{ github.event.workflow_run.id }}
         run: |
           set -euo pipefail
-          run_id="${TRIGGERING_RUN:-}"
-          if [ -z "$run_id" ]; then
-            run_id=$(gh run list --workflow 'Build WASM' --branch main \
-              --status success --limit 1 --json databaseId \
-              --jq '.[0].databaseId')
+          mkdir -p packages/firebird-wasm/dist/wasm
+
+          try_download() {
+            local candidate="$1"
+            if [ -z "$candidate" ]; then
+              return 1
+            fi
+            echo "Trying engine artifact from Build WASM run $candidate..."
+            if gh run download "$candidate" --name firebird-wasm \
+              --dir packages/firebird-wasm/dist/wasm; then
+              echo "Downloaded engine from run $candidate"
+              return 0
+            fi
+            return 1
+          }
+
+          downloaded=0
+          if try_download "${TRIGGERING_RUN:-}"; then
+            downloaded=1
+          else
+            # Fallback when workflow_dispatch runs manually or when the
+            # triggering Build WASM run used publish_only=true (no build-wasm artifact).
+            candidates=$(gh run list --workflow 'Build WASM' --branch main \
+              --status success --limit 15 --json databaseId \
+              --jq '.[].databaseId')
+            for candidate in $candidates; do
+              if [ "$candidate" = "${TRIGGERING_RUN:-}" ]; then
+                continue
+              fi
+              if try_download "$candidate"; then
+                downloaded=1
+                break
+              fi
+            done
           fi
-          if [ -z "$run_id" ]; then
-            echo "No successful 'Build WASM' run to take the engine from." >&2
+
+          if [ "$downloaded" -ne 1 ]; then
+            echo "No successful 'Build WASM' run with a firebird-wasm artifact was found." >&2
             exit 1
           fi
-          echo "Using engine from run $run_id"
-          gh run download "$run_id" --name firebird-wasm \
-            --dir packages/firebird-wasm/dist/wasm
           ls -la packages/firebird-wasm/dist/wasm
 
-      - name: Build the demo site & TypeScript API reference
+      - name: Build package declarations, demo site & TypeScript API reference
         run: |
+          npm run build -w packages/firebird-wasm
           npm run build:demo
           npm run docs:api -w packages/firebird-wasm
 

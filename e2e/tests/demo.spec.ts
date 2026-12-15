@@ -418,4 +418,51 @@ test.describe('Demo site', () => {
     expect(values['object mode, colliding names']).toBe('{"ID":1}');
     expect(values['array mode keeps both']).toBe('[2,1]');
   });
+
+  test('runs the multi-threaded console under ./multithreaded/ via scoped COOP/COEP service worker without isolating root ./', async ({
+    page,
+  }) => {
+    test.setTimeout(BOOT_TIMEOUT);
+
+    // Host sends no COOP/COEP headers on ./multithreaded/ either — just like GitHub Pages.
+    const rawResp = await page.request.get('./multithreaded/');
+    expect(rawResp.headers()['cross-origin-opener-policy']).toBeUndefined();
+    expect(rawResp.headers()['cross-origin-embedder-policy']).toBeUndefined();
+
+    // Navigating to ./multithreaded/ installs ./multithreaded/coi-sw.js, reloads once
+    // with COOP/COEP, and boots the multi-threaded (-pthread) Firebird WASM engine.
+    await page.goto('./multithreaded/');
+    await expect(page.locator('#status')).toHaveAttribute('data-state', 'ready', {
+      timeout: BOOT_TIMEOUT,
+    });
+    await expect(page.locator('#status-text')).toContainText('(multi-threaded)');
+
+    const mtEnv = await page.evaluate(() => ({
+      isolated: globalThis.crossOriginIsolated,
+      sab: typeof SharedArrayBuffer,
+    }));
+    expect(mtEnv).toEqual({ isolated: true, sab: 'function' });
+    await expect(page.locator('#coi-badge')).toHaveText('crossOriginIsolated: true');
+    await expect(page.locator('#sab-badge')).toHaveText('SharedArrayBuffer: enabled');
+
+    // Run both multi-threaded showcase examples (SuperServer MON$ + pthread events & FBDF page diff).
+    await runExample(page, 'mt-runtime');
+    const runtimeTable = await readTable(page);
+    const runtimeMap = Object.fromEntries(runtimeTable.rows.map((r) => [r[0], r[1]]));
+    expect(runtimeMap['crossOriginIsolated']).toBe('true');
+    expect(runtimeMap['SharedArrayBuffer']).toContain('enabled');
+    expect(runtimeMap['engine binary']).toContain('firebird-embedded.wasm');
+
+    await runExample(page, 'mt-events-diff');
+    const diffTable = await readTable(page);
+    const diffMap = Object.fromEntries(diffTable.rows.map((r) => [r[0], r[1]]));
+    expect(Number(diffMap['pthread POST_EVENT count'])).toBeGreaterThanOrEqual(1);
+    expect(diffMap['FBDF binary page diff']).toMatch(/^\d+ bytes$/);
+    expect(diffMap['restored to pre-burst snapshot']).toBe('clean');
+
+    // Navigating back to root ./ must remain NOT cross-origin isolated because
+    // coi-sw.js is strictly scoped to /multithreaded/.
+    await openDemo(page);
+    expect(await page.evaluate(() => globalThis.crossOriginIsolated)).toBe(false);
+  });
 });

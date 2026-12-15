@@ -8,7 +8,87 @@
 
 import { FirebirdBrowser, sql } from './firebird-browser.mjs';
 
-const DB_NAME = 'demo';
+const IS_MULTITHREADED = document.body?.dataset?.engine === 'multithreaded';
+const DB_NAME = IS_MULTITHREADED ? 'demo_mt' : 'demo';
+const COI_RELOAD_KEY = 'fb_mt_coi_reload_attempts';
+
+const MULTITHREADED_EXAMPLES = [
+  {
+    id: 'mt-runtime',
+    title: 'SharedArrayBuffer & SuperServer MON$',
+    blurb: 'Multi-threaded heap, RDB$CONFIG threads & MON$ memory.',
+    mode: 'js',
+    sql: `// Verify that this page runs the threaded (-pthread) engine over SharedArrayBuffer.
+report('crossOriginIsolated', String(globalThis.crossOriginIsolated));
+report(
+  'SharedArrayBuffer',
+  typeof SharedArrayBuffer === 'function' ? 'enabled (pthreads active)' : 'unavailable',
+);
+
+const cfg = await db.query(\`
+  SELECT TRIM(RDB$CONFIG_NAME) AS k, TRIM(COALESCE(RDB$CONFIG_VALUE, '')) AS v
+  FROM RDB$CONFIG
+  WHERE RDB$CONFIG_NAME IN ('ServerMode', 'GCPolicy')
+  ORDER BY 1
+\`);
+for (const r of cfg.rows) {
+  report('RDB$CONFIG.' + r.K, r.V);
+}
+
+const mon = await db.query(\`
+  SELECT TRIM(rdb$get_context('SYSTEM', 'ENGINE_VERSION')) AS engine_version,
+         MON$PAGE_SIZE AS page_size,
+         MON$PAGES     AS allocated_pages
+  FROM MON$DATABASE
+\`);
+const row = mon.rows[0];
+report('engine binary', 'firebird-embedded.wasm (-pthread)');
+report('Firebird version', row.ENGINE_VERSION);
+report('MON$DATABASE pages', row.ALLOCATED_PAGES + ' pages × ' + row.PAGE_SIZE + ' B');
+
+const mem = await db.query(
+  'SELECT MAX(MON$MEMORY_USED) AS used, MAX(MON$MEMORY_ALLOCATED) AS alloc FROM MON$MEMORY_USAGE',
+);
+report('MON$MEMORY_USAGE (used / allocated)', mem.rows[0].USED + ' / ' + mem.rows[0].ALLOC + ' B');`,
+  },
+  {
+    id: 'mt-events-diff',
+    title: 'Pthread events & binary page diff',
+    blurb: 'Jrd::EventManager pthread notifications + FBDF page deltas.',
+    mode: 'js',
+    sql: `// Firebird's Jrd::EventManager runs on a dedicated pthread over SharedArrayBuffer,
+// delivering POST_EVENT notifications while snapshots capture compact FBDF page diffs.
+const snapBefore = await db.snapshot('before-burst');
+
+let eventCount = 0;
+const sub = await db.listen(['mt_ping'], (counts) => {
+  eventCount += counts.mt_ping ?? 0;
+}, { pollIntervalMs: 40 });
+
+await db.notify('mt_ping');
+await new Promise((r) => setTimeout(r, 200));
+await sub.unsubscribe();
+
+await db.exec('RECREATE TABLE mt_scratch (id INTEGER NOT NULL PRIMARY KEY, note VARCHAR(40))');
+await db.execBatch(
+  'INSERT INTO mt_scratch (id, note) VALUES (?, ?)',
+  Array.from({ length: 25 }, (_, i) => [i + 1, 'pthread row #' + (i + 1)]),
+);
+
+const snapAfter = await db.snapshot('after-burst');
+const fullBytes = (await db.dumpDataDir()).byteLength;
+const diffBytes = (await db.exportDiff(snapBefore, snapAfter)).byteLength;
+
+report('pthread POST_EVENT count', String(eventCount));
+report('full .fdb image', fullBytes + ' bytes');
+report('FBDF binary page diff', diffBytes + ' bytes');
+
+await db.restoreSnapshot(snapBefore.id);
+db.deleteSnapshot(snapBefore.id);
+db.deleteSnapshot(snapAfter.id);
+report('restored to pre-burst snapshot', 'clean');`,
+  },
+];
 
 // ---------------------------------------------------------------------------
 // Examples
@@ -313,7 +393,22 @@ const els = {
   result: document.getElementById('result'),
   reset: document.getElementById('reset'),
   isolation: document.getElementById('isolation-note'),
+  coiBadge: document.getElementById('coi-badge'),
+  sabBadge: document.getElementById('sab-badge'),
 };
+
+function updateRuntimeBadges() {
+  const isolated = Boolean(globalThis.crossOriginIsolated);
+  const hasSab = typeof SharedArrayBuffer === 'function';
+  if (els.coiBadge) {
+    els.coiBadge.textContent = `crossOriginIsolated: ${isolated}`;
+    els.coiBadge.dataset.ok = String(isolated);
+  }
+  if (els.sabBadge) {
+    els.sabBadge.textContent = `SharedArrayBuffer: ${hasSab ? 'enabled' : 'unavailable'}`;
+    els.sabBadge.dataset.ok = String(hasSab);
+  }
+}
 
 function setStatus(state, text) {
   els.status.dataset.state = state;
@@ -327,11 +422,87 @@ function setStatus(state, text) {
 let db = null;
 let currentExample = null;
 
+async function ensureMultithreadedIsolation() {
+  updateRuntimeBadges();
+  if (globalThis.crossOriginIsolated && typeof SharedArrayBuffer === 'function') {
+    try {
+      sessionStorage.removeItem(COI_RELOAD_KEY);
+    } catch {
+      // Ignore storage restrictions
+    }
+    return true;
+  }
+
+  setStatus('booting', 'Activating COOP/COEP Service Worker…');
+
+  if (!globalThis.isSecureContext || !('serviceWorker' in navigator)) {
+    setStatus('error', 'Cross-Origin Isolation unavailable');
+    showError(
+      'Multi-threaded WebAssembly (SharedArrayBuffer) requires HTTPS or localhost with Service Workers enabled.',
+    );
+    return false;
+  }
+
+  let attempts = 0;
+  try {
+    attempts = Number(sessionStorage.getItem(COI_RELOAD_KEY) || '0');
+  } catch {
+    attempts = 0;
+  }
+
+  if (attempts >= 2) {
+    try {
+      sessionStorage.removeItem(COI_RELOAD_KEY);
+    } catch {
+      // Ignore
+    }
+    setStatus('error', 'COOP/COEP isolation blocked');
+    showError(
+      'Service Worker registered, but this browser session blocked Cross-Origin Isolation (check private-browsing or third-party SW restrictions), or use the Single-Threaded SQL Console.',
+    );
+    return false;
+  }
+
+  let reloading = false;
+  const reloadForIsolation = () => {
+    if (reloading) return;
+    reloading = true;
+    try {
+      sessionStorage.setItem(COI_RELOAD_KEY, String(attempts + 1));
+    } catch {
+      // Ignore
+    }
+    location.reload();
+  };
+
+  navigator.serviceWorker.addEventListener('controllerchange', reloadForIsolation);
+
+  try {
+    await navigator.serviceWorker.register('./coi-sw.js', { scope: './' });
+    if (navigator.serviceWorker.controller) {
+      reloadForIsolation();
+    }
+  } catch (err) {
+    setStatus('error', 'Service Worker failed');
+    showError(
+      `Could not register ./coi-sw.js for Cross-Origin Isolation: ${
+        err && err.message ? err.message : String(err)
+      }`,
+    );
+  }
+  return false;
+}
+
 async function boot() {
+  if (IS_MULTITHREADED) {
+    const ready = await ensureMultithreadedIsolation();
+    if (!ready) return;
+  }
+
   setStatus('booting', 'Loading the engine…');
 
   try {
-    const worker = new Worker(new URL('./firebird-engine-worker.js', import.meta.url));
+    const worker = new Worker(new URL('./firebird-engine-worker.js', document.baseURI));
     db = new FirebirdBrowser(DB_NAME, { worker });
 
     // Opening is lazy, so this is the first call that actually starts the
@@ -340,7 +511,12 @@ async function boot() {
       "SELECT TRIM(rdb$get_context('SYSTEM', 'ENGINE_VERSION')) AS v FROM RDB$DATABASE",
     );
 
-    setStatus('ready', `Firebird ${hello.rows[0].V} ready`);
+    setStatus(
+      'ready',
+      IS_MULTITHREADED
+        ? `Firebird ${hello.rows[0].V} ready (multi-threaded)`
+        : `Firebird ${hello.rows[0].V} ready`,
+    );
     els.run.disabled = false;
   } catch (err) {
     setStatus('error', 'Engine failed to start');
@@ -551,8 +727,12 @@ function selectExample(example) {
   }
 }
 
+const ACTIVE_EXAMPLES = IS_MULTITHREADED
+  ? [EXAMPLES[0], ...MULTITHREADED_EXAMPLES, ...EXAMPLES.slice(1)]
+  : EXAMPLES;
+
 function buildExampleList() {
-  for (const example of EXAMPLES) {
+  for (const example of ACTIVE_EXAMPLES) {
     const li = document.createElement('li');
     const button = document.createElement('button');
     button.type = 'button';
@@ -623,10 +803,12 @@ els.reset.addEventListener('click', async () => {
 });
 
 els.isolation.textContent = globalThis.crossOriginIsolated
-  ? 'Cross-origin isolated, so this runs the threaded build of the engine.'
+  ? IS_MULTITHREADED
+    ? 'Cross-origin isolated via scoped /multithreaded/coi-sw.js (COOP: same-origin, COEP: require-corp), running the multi-threaded (-pthread / SharedArrayBuffer) Firebird WASM engine.'
+    : 'Cross-origin isolated, so this runs the threaded build of the engine.'
   : 'Not cross-origin isolated (GitHub Pages sends no COOP/COEP), so this runs ' +
     'the build without threads, which needs no SharedArrayBuffer.';
 
 buildExampleList();
-selectExample(EXAMPLES[0]);
+selectExample(ACTIVE_EXAMPLES[0]);
 void boot();

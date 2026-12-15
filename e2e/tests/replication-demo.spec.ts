@@ -651,4 +651,37 @@ test.describe('Replication Simulator v2 (replication.html)', () => {
     await expect(page.locator('#event-feed')).toContainText('FB_RABITQ_INDEX$');
     await expect(page.locator('#event-feed')).toContainText('FB_GRAPHQL_META$');
   });
+
+  test('filters guided scenarios by category tab and keyword search and updates convergence banner', async ({
+    page,
+  }) => {
+    await openReplicationSim(page);
+
+    await expect(page.locator('#convergence-badge')).toContainText('Converged (3 = 3 rows)');
+    await expect(page.locator('#scenario-count-badge')).toHaveText('Showing 32 of 32');
+
+    // Filter by category tab
+    await page.locator('.scenario-cat-btn[data-category="core"]').click();
+    await expect(page.locator('#scenario-count-badge')).toHaveText('Showing 10 of 32');
+    await expect(page.locator('.scenario-card[data-scenario="crdt"]')).toBeVisible();
+    await expect(page.locator('.scenario-card[data-scenario="fbchangelog"]')).toBeHidden();
+
+    // Combine with keyword search
+    await page.locator('#scenario-search').fill('time-travel');
+    await expect(page.locator('#scenario-count-badge')).toHaveText('Showing 1 of 32');
+    await expect(page.locator('.scenario-card[data-scenario="timetravel"]')).toBeVisible();
+
+    // Reset filters back to All
+    await page.locator('#scenario-search').fill('');
+    await page.locator('.scenario-cat-btn[data-category="all"]').click();
+    await expect(page.locator('#scenario-count-badge')).toHaveText('Showing 32 of 32');
+
+    // Clicking a scenario updates active scenario badge & aria-pressed
+    await page.locator('.scenario-card[data-scenario="stream"]').click();
+    await expect(page.locator('#active-scenario-badge')).toContainText('1. Primary');
+    await expect(page.locator('.scenario-card[data-scenario="stream"]')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
 });

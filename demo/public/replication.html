@@ -6,7 +6,7 @@
     <title>Firebird WASM — Interactive Replication Simulator v5 &amp; Demo</title>
     <meta
       name="description"
-      content="Interactive Primary/Replica and Bidirectional Database Replication Simulator v2 with HLC, Per-Column CRDTs, Row/Column Filtering, Replication Slots, and Native Binary Segment Hex Inspector."
+      content="Interactive Primary/Replica and Bidirectional Database Replication Simulator v5 with HLC, Per-Column CRDTs, Row/Column Filtering, Replication Slots, Native FBCHANGELOG Binary Segments, and 32 Guided Scenarios."
     />
     <link rel="stylesheet" href="./demo.css" />
     <link
@@ -14,146 +14,218 @@
       href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🔥</text></svg>"
     />
     <style>
-      .repl-nav {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        margin-top: 0.5rem;
-        font-size: 0.875rem;
+      :root {
+        --surface: var(--panel);
+        --surface-2: var(--panel-2);
+        --border: var(--line);
+        --border-strong: color-mix(in srgb, var(--ink-faint) 42%, var(--line));
+        --radius: 0.65rem;
+        --muted: var(--ink-soft);
+        --fg: var(--ink);
+        --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          "Helvetica Neue", Arial, sans-serif;
+        --accent-hover: color-mix(in srgb, var(--accent) 86%, #000000);
+        --accent-soft: color-mix(in srgb, var(--accent) 11%, var(--panel));
+        --ok-soft: color-mix(in srgb, var(--ok) 13%, var(--panel));
+        --err: var(--bad);
+        --err-bg: color-mix(in srgb, var(--bad) 12%, var(--panel));
       }
-      .repl-nav a {
-        color: var(--accent);
-        text-decoration: none;
-        font-weight: 500;
-      }
-      .repl-nav a:hover {
-        text-decoration: underline;
-      }
+
       .repl-layout {
         display: flex;
         flex-direction: column;
-        gap: 1.5rem;
-        padding-top: 1.25rem;
+        gap: 1.25rem;
+        padding: clamp(1rem, 2.5vw, 1.6rem) clamp(1rem, 4vw, 3rem) 2.75rem;
       }
+
       .repl-toolbar {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 1rem;
+        gap: 0.9rem 1.25rem;
         padding: 0.9rem 1.1rem;
         background: var(--surface);
         border: 1px solid var(--border);
         border-radius: var(--radius);
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
       }
+
       .repl-controls {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 1rem;
+        gap: 0.85rem 1.1rem;
       }
+
       .repl-control-group {
         display: flex;
         align-items: center;
         gap: 0.45rem;
         font-size: 0.8125rem;
       }
+
       .repl-control-group label {
         color: var(--muted);
         font-weight: 600;
         text-transform: uppercase;
         letter-spacing: 0.04em;
-        font-size: 0.72rem;
+        font-size: 0.71rem;
       }
+
       .repl-select {
         font-family: var(--mono);
-        font-size: 0.8125rem;
-        padding: 0.35rem 0.6rem;
+        font-size: 0.79rem;
+        padding: 0.36rem 0.6rem;
         background: var(--bg);
         color: var(--fg);
         border: 1px solid var(--border-strong);
-        border-radius: var(--radius);
+        border-radius: 0.45rem;
       }
+
+      .repl-select:focus {
+        outline: 2px solid var(--accent);
+        outline-offset: 1px;
+      }
+
       .repl-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.45rem;
+      }
+
+      .btn-sm {
+        font-family: var(--sans);
+        font-size: 0.79rem;
+        font-weight: 500;
+        padding: 0.38rem 0.72rem;
+        border-radius: 0.45rem;
+        cursor: pointer;
+        border: 1px solid var(--border-strong);
+        background: var(--bg);
+        color: var(--fg);
+        transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+      }
+
+      .btn-sm:hover:not(:disabled) {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      .btn-sm.active,
+      .btn-sm[aria-pressed="true"] {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+        color: var(--accent);
+        font-weight: 600;
+      }
+
+      .btn-sm.primary {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border-color: var(--accent);
+        font-weight: 600;
+      }
+
+      .btn-sm.primary code {
+        color: inherit;
+      }
+
+      .btn-sm.primary:hover:not(:disabled) {
+        background: var(--accent-hover);
+        color: var(--accent-ink);
+      }
+
+      .btn-sm.online {
+        border-color: var(--ok);
+        color: var(--ok);
+        background: var(--ok-soft);
+        font-weight: 600;
+      }
+
+      .btn-sm.offline {
+        border-color: var(--err);
+        color: var(--err);
+        background: var(--err-bg);
+        font-weight: 600;
+      }
+
+      /* ── Live Convergence & Active Scenario Banner ─────────────────────── */
+      .active-scenario-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem 1.25rem;
+        padding: 0.7rem 1rem;
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        border-left: 3px solid var(--accent);
+        border-radius: var(--radius);
+        font-size: 0.82rem;
+      }
+
+      .active-scenario-info {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 0.75rem;
+        min-width: 0;
+        flex: 1;
+      }
+
+      .active-scenario-label {
+        font-weight: 700;
+        color: var(--fg);
+        white-space: nowrap;
+      }
+
+      .active-scenario-summary {
+        color: var(--muted);
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .active-scenario-summary code {
+        font-family: var(--mono);
+        font-size: 0.76rem;
+      }
+
+      .active-scenario-meta {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         gap: 0.5rem;
       }
-      .btn-sm {
-        font-family: var(--sans);
-        font-size: 0.8rem;
-        font-weight: 500;
-        padding: 0.38rem 0.75rem;
-        border-radius: var(--radius);
-        cursor: pointer;
-        border: 1px solid var(--border-strong);
-        background: var(--bg);
-        color: var(--fg);
-        transition: background 0.12s, border-color 0.12s;
-      }
-      .btn-sm:hover:not(:disabled) {
-        border-color: var(--accent);
-        color: var(--accent);
-      }
-      .btn-sm.primary {
-        background: var(--accent);
-        color: #fff;
-        border-color: var(--accent);
-      }
-      .btn-sm.primary:hover:not(:disabled) {
-        background: var(--accent-hover);
-      }
-      .btn-sm.online {
-        border-color: var(--ok);
-        color: var(--ok);
-      }
-      .btn-sm.offline {
-        border-color: var(--err);
-        color: var(--err);
-        background: var(--err-bg);
-      }
-      .scenarios-bar {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-        gap: 0.75rem;
-      }
-      .scenario-card {
-        text-align: left;
-        padding: 0.75rem 0.9rem;
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: var(--radius);
-        cursor: pointer;
-        transition: border-color 0.12s, background 0.12s;
-      }
-      .scenario-card:hover {
-        border-color: var(--accent);
-        background: var(--accent-soft);
-      }
-      .scenario-card strong {
-        display: block;
-        font-size: 0.85rem;
-        color: var(--fg);
-        margin-bottom: 0.2rem;
-      }
-      .scenario-card span {
-        display: block;
+
+      .jump-link {
         font-size: 0.76rem;
-        color: var(--muted);
-        line-height: 1.35;
+        color: var(--accent);
+        text-decoration: none;
+        font-weight: 500;
+        white-space: nowrap;
       }
+
+      .jump-link:hover {
+        text-decoration: underline;
+      }
+
+      /* ── Dual Database Nodes Grid ──────────────────────────────────────── */
       .nodes-grid {
         display: grid;
-        grid-template-columns: 1fr auto 1fr;
-        gap: 1rem;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+        gap: 0.9rem;
         align-items: stretch;
       }
-      @media (max-width: 960px) {
+
+      @media (max-width: 1040px) {
         .nodes-grid {
-          grid-template-columns: 1fr;
+          grid-template-columns: minmax(0, 1fr);
         }
       }
+
       .node-card {
         background: var(--surface);
         border: 1px solid var(--border);
@@ -161,8 +233,10 @@
         padding: 1rem;
         display: flex;
         flex-direction: column;
-        gap: 0.85rem;
+        gap: 0.8rem;
+        min-width: 0;
       }
+
       .node-header {
         display: flex;
         align-items: center;
@@ -172,159 +246,380 @@
         padding-bottom: 0.65rem;
         flex-wrap: wrap;
       }
+
       .node-title {
         display: flex;
         align-items: center;
-        gap: 0.5rem;
+        gap: 0.45rem;
         flex-wrap: wrap;
       }
+
       .node-title h2 {
         margin: 0;
-        font-size: 1rem;
-        font-weight: 600;
+        font-size: 0.98rem;
+        font-weight: 650;
       }
+
       .badge {
         font-family: var(--mono);
-        font-size: 0.72rem;
-        padding: 0.15rem 0.45rem;
+        font-size: 0.71rem;
+        padding: 0.16rem 0.48rem;
         border-radius: 999px;
         border: 1px solid var(--border-strong);
         background: var(--bg);
         color: var(--muted);
+        white-space: nowrap;
       }
+
       .badge.accent {
         border-color: var(--accent);
         color: var(--accent);
         background: var(--accent-soft);
       }
+
       .badge.ok {
         border-color: var(--ok);
         color: var(--ok);
+        background: var(--ok-soft);
       }
+
+      .badge.warn {
+        border-color: var(--accent);
+        color: var(--accent);
+        background: var(--accent-soft);
+      }
+
+      .badge.prio-CRITICAL,
+      .badge.prio-URGENT {
+        border-color: var(--err);
+        color: var(--err);
+        background: var(--err-bg);
+        font-weight: 600;
+      }
+
+      .badge.prio-HIGH {
+        border-color: var(--accent);
+        color: var(--accent);
+        background: var(--accent-soft);
+      }
+
       .node-toolbar {
         display: flex;
         flex-wrap: wrap;
-        gap: 0.4rem;
+        gap: 0.38rem;
       }
+
       .link-bridge {
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 0.5rem;
-        padding: 0.5rem;
-        min-width: 135px;
+        gap: 0.45rem;
+        padding: 0.75rem 0.6rem;
+        min-width: 142px;
         text-align: center;
+        background: var(--surface-2);
+        border: 1px dashed var(--border-strong);
+        border-radius: var(--radius);
       }
+
+      @media (max-width: 1040px) {
+        .link-bridge {
+          flex-direction: row;
+          flex-wrap: wrap;
+          justify-content: space-between;
+          padding: 0.55rem 0.85rem;
+        }
+      }
+
       .link-arrow {
         font-family: var(--mono);
-        font-size: 1.25rem;
+        font-size: 1.35rem;
         font-weight: 700;
         color: var(--ok);
+        line-height: 1;
       }
+
       .link-arrow.offline {
         color: var(--err);
       }
+
       .link-stats {
         font-family: var(--mono);
-        font-size: 0.72rem;
+        font-size: 0.71rem;
         color: var(--muted);
         line-height: 1.45;
       }
+
       .table-wrap {
         overflow-x: auto;
         border: 1px solid var(--border);
-        border-radius: var(--radius);
+        border-radius: 0.5rem;
         background: var(--bg);
       }
+
       .repl-table {
         width: 100%;
         border-collapse: collapse;
         font-family: var(--mono);
-        font-size: 0.76rem;
+        font-size: 0.75rem;
       }
+
       .repl-table th,
       .repl-table td {
-        padding: 0.4rem 0.55rem;
+        padding: 0.42rem 0.55rem;
         text-align: left;
         border-bottom: 1px solid var(--border);
+        white-space: nowrap;
       }
+
+      .repl-table td.title-cell {
+        white-space: normal;
+        min-width: 150px;
+        font-family: var(--sans);
+        font-weight: 500;
+        font-size: 0.8rem;
+      }
+
       .repl-table th {
         color: var(--muted);
         font-weight: 600;
-        background: var(--surface);
+        font-size: 0.7rem;
+        letter-spacing: 0.03em;
+        background: var(--surface-2);
       }
+
       .repl-table tr:last-child td {
         border-bottom: none;
       }
+
+      .repl-table tbody tr:hover {
+        background: color-mix(in srgb, var(--surface-2) 65%, transparent);
+      }
+
+      /* ── Categorized & Searchable Guided Scenarios Explorer ────────────── */
+      .scenarios-explorer {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 1rem 1.1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.85rem;
+      }
+
+      .scenarios-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem 1rem;
+      }
+
+      .scenarios-title-wrap {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        flex-wrap: wrap;
+      }
+
+      .scenarios-title-wrap h2 {
+        margin: 0;
+        font-size: 0.98rem;
+        font-weight: 650;
+      }
+
+      .scenarios-filter-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.65rem 1rem;
+      }
+
+      .scenario-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.38rem;
+      }
+
+      .scenario-search-wrap {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        flex: 1;
+        min-width: 220px;
+        max-width: 340px;
+      }
+
+      .scenario-search {
+        width: 100%;
+        padding: 0.38rem 0.68rem;
+        border: 1px solid var(--border-strong);
+        border-radius: 0.45rem;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: var(--sans);
+        font-size: 0.8rem;
+      }
+
+      .scenario-search:focus {
+        outline: 2px solid var(--accent);
+        outline-offset: 1px;
+      }
+
+      .scenarios-bar {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+        gap: 0.65rem;
+      }
+
+      .scenario-card {
+        text-align: left;
+        padding: 0.7rem 0.85rem;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 0.55rem;
+        cursor: pointer;
+        font-family: inherit;
+        color: inherit;
+        transition: border-color 0.12s ease, background 0.12s ease, transform 0.1s ease;
+      }
+
+      .scenario-card:hover {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+      }
+
+      .scenario-card:active {
+        transform: translateY(1px);
+      }
+
+      .scenario-card[aria-pressed="true"] {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+        box-shadow: inset 3px 0 0 var(--accent);
+      }
+
+      .scenario-card[hidden] {
+        display: none !important;
+      }
+
+      .scenario-card strong {
+        display: block;
+        font-size: 0.83rem;
+        color: var(--fg);
+        margin-bottom: 0.22rem;
+        line-height: 1.3;
+      }
+
+      .scenario-card span {
+        display: block;
+        font-size: 0.75rem;
+        color: var(--muted);
+        line-height: 1.38;
+      }
+
+      .scenario-card code {
+        font-family: var(--mono);
+        font-size: 0.71rem;
+      }
+
+      /* ── Inspector & Journal Bottom Panels ─────────────────────────────── */
       .op-pill {
         display: inline-block;
-        padding: 0.1rem 0.4rem;
-        border-radius: 3px;
+        padding: 0.1rem 0.42rem;
+        border-radius: 4px;
         font-size: 0.68rem;
         font-weight: 600;
       }
+
       .op-INSERT {
-        background: rgba(42, 122, 59, 0.18);
+        background: var(--ok-soft);
         color: var(--ok);
       }
+
       .op-UPDATE {
         background: var(--accent-soft);
         color: var(--accent);
       }
+
       .op-DELETE {
         background: var(--err-bg);
         color: var(--err);
       }
+
       .op-DDL {
         background: rgba(160, 110, 220, 0.18);
-        color: #b794f4;
+        color: #9f7aea;
       }
+
       .bottom-panels {
         display: grid;
-        grid-template-columns: 1.25fr 1fr;
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
         gap: 1rem;
+        align-items: start;
       }
-      @media (max-width: 960px) {
+
+      @media (max-width: 1040px) {
         .bottom-panels {
-          grid-template-columns: 1fr;
+          grid-template-columns: minmax(0, 1fr);
         }
       }
+
       .code-pre {
         margin: 0;
-        padding: 0.85rem;
+        padding: 0.85rem 0.95rem;
         background: var(--bg);
         border: 1px solid var(--border);
-        border-radius: var(--radius);
+        border-radius: 0.5rem;
         font-family: var(--mono);
         font-size: 0.74rem;
-        line-height: 1.5;
+        line-height: 1.52;
         overflow-x: auto;
-        max-height: 360px;
+        max-height: 400px;
         color: var(--fg);
       }
+
+      .feed-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        font-size: 0.75rem;
+        color: var(--muted);
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+
       .event-feed {
         font-family: var(--mono);
         font-size: 0.75rem;
         background: var(--bg);
         border: 1px solid var(--border);
-        border-radius: var(--radius);
+        border-radius: 0.5rem;
         padding: 0.65rem 0.85rem;
-        max-height: 180px;
+        max-height: 210px;
         overflow-y: auto;
         display: flex;
         flex-direction: column;
-        gap: 0.3rem;
+        gap: 0.35rem;
       }
+
       .event-item {
         color: var(--muted);
+        line-height: 1.45;
       }
+
       .event-item strong {
         color: var(--fg);
       }
+
       .event-item.conflict {
         color: var(--accent);
       }
+
       .slots-bar {
         display: flex;
         flex-wrap: wrap;
@@ -332,11 +627,12 @@
         justify-content: space-between;
         gap: 0.5rem;
         padding: 0.55rem 0.75rem;
-        background: var(--bg);
+        background: var(--surface-2);
         border: 1px solid var(--border);
-        border-radius: var(--radius);
+        border-radius: 0.5rem;
         font-size: 0.76rem;
       }
+
       .slots-list {
         display: flex;
         flex-wrap: wrap;
@@ -350,14 +646,17 @@
       <div class="masthead-text">
         <h1>Firebird Database Replication Simulator v5 &amp; Demo</h1>
         <p>
-          Interactive logical &amp; journal-based replication (<code>FB_REPL_JOURNAL$</code>,
-          <code>FB_REPL_SLOTS$</code>, <code>FB_REPL_WATERMARKS$</code>, and <code>FB_REPL_TRG$</code> PSQL triggers).
-          Test HLC + per-column CRDTs, multi-tenant row/column filtering, replication slots, and Firebird 4/5 binary journal segments (<code>0x52444246</code>).
+          Interactive logical &amp; native WAL replication (<code>FB_REPL_JOURNAL$</code>,
+          <code>FB_REPL_SLOTS$</code>, <code>FB_REPL_WATERMARKS$</code>, <code>RDB$PUBLICATIONS</code>,
+          and <code>FBCHANGELOG\0</code> segments). Mutate either database directly or run
+          any of the 32 guided scenarios below.
         </p>
-        <nav class="repl-nav">
-          <a href="./index.html">← SQL Console Playground</a>
-          <span>·</span>
-          <a href="https://github.com/mariuz/electric-firebird/blob/main/docs/replication.md">Replication Setup Docs</a>
+        <nav class="site-nav" aria-label="Demo pages">
+          <a href="./index.html">SQL Console (Single-Threaded)</a>
+          <a href="./multithreaded/">SQL Console (Multi-Threaded)</a>
+          <a href="./replication.html" aria-current="page">Replication Simulator</a>
+          <a href="./api/">API Reference</a>
+          <a href="https://github.com/mariuz/electric-firebird/blob/main/docs/replication.md">Replication Docs</a>
         </nav>
       </div>
       <div class="status" id="engine-status" data-state="ready">
@@ -426,140 +725,23 @@
         </div>
       </section>
 
-      <!-- 1-Click Guided Scenarios -->
-      <section class="scenarios-bar" aria-label="Interactive replication scenarios">
-        <button type="button" class="scenario-card" data-scenario="stream">
-          <strong>1. Primary → Replica Stream</strong>
-          <span>Insert &amp; update tasks on Primary and watch LSN journal entries replicate to Replica.</span>
-        </button>
-        <button type="button" class="scenario-card" data-scenario="crdt">
-          <strong>2. HLC + CRDT Counter &amp; Set Merge</strong>
-          <span>Partition edits on Row #1: increment STOCK (+5 vs +3) &amp; add TAGS on both nodes, then converge to +8 &amp; union!</span>
-        </button>
-        <button type="button" class="scenario-card" data-scenario="merge">
-          <strong>3. Offline Partition + 3-Way Merge</strong>
-          <span>Edit TITLE on Primary and DONE + PRIORITY on Replica for Row #1 while offline, then sync &amp; merge.</span>
-        </button>
-        <button type="button" class="scenario-card" data-scenario="filter">
-          <strong>4. Multi-Tenant &amp; Column Filtering</strong>
-          <span>Enable TENANT_ID='acme' + exclude SECRET_HASH, insert 'acme' &amp; 'globex' rows, and verify filtered sync.</span>
-        </button>
-        <button type="button" class="scenario-card" data-scenario="slots">
-          <strong>5. Lagging Slot &amp; Safe Auto-Pruning</strong>
-          <span>Register a lagging 'analytics_dr' slot in FB_REPL_SLOTS$, test pruneAcked() holdback, then advance &amp; prune.</span>
-        </button>
-        <button type="button" class="scenario-card" data-scenario="ddl">
-          <strong>6. Schema DDL Replication</strong>
-          <span>Record an ALTER TABLE DDL entry in FB_REPL_JOURNAL$ and replicate schema changes to Replica.</span>
-        </button>
-        <button type="button" class="scenario-card" data-scenario="promote">
-          <strong>7. Failover Promotion (<code>promoteReplica</code>)</strong>
-          <span>Drain pending lag, bump sequence watermarks (+100), set FB_REPL_ROLE='PRIMARY', and promote Replica!</span>
-        </button>
-        <button type="button" class="scenario-card" data-scenario="timetravel">
-          <strong>8. Time-Travel &amp; Rollback (<code>rewindToLsn</code>)</strong>
-          <span>Perform accidental updates/deletes, inspect historical state via asOfLsn(), and rewind back in time!</span>
-        </button>
-        <button type="button" class="scenario-card" data-scenario="mesh">
-          <strong>9. 3-Node Hub &amp; Spoke Mesh (<code>createReplicationHub</code>)</strong>
-          <span>Converge 3 nodes (hub, edge_eu, edge_us) with transitive routing and inspect the live Watermark Matrix!</span>
-        </button>
-        <button type="button" class="scenario-card" data-scenario="dlq">
-          <strong>10. Dead-Letter Queue (<code>FB_REPL_DLQ$</code>) &amp; Compaction</strong>
-          <span>Quarantine a poison row into FB_REPL_DLQ$, retry with sanitization, and compact superseded journal updates!</span>
-        </button>
-        <button type="button" class="scenario-card" data-scenario="fbchangelog">
-          <strong>11. Native Engine (<code>RDB$PUBLICATIONS</code> + <code>FBCHANGELOG\0</code>)</strong>
-          <span>Enable RDB$DEFAULT publication, emit 48B ChangeLog::Header + 16B Replication::Block segments, and replay to Replica!</span>
-        </button>
-        <button type="button" class="scenario-card" data-scenario="oneliner-batch">
-          <strong>12. One-Liner <code>syncDatabases()</code> + <code>IBatch</code> &amp; WS <code>FBCHANGELOG\0</code></strong>
-          <span>Open via <code>openDatabase()</code>, batch-apply 4 mutations with <code>UPDATE OR INSERT ... MATCHING</code>, and gzip-stream <code>FBCHANGELOG\0</code>!</span>
-        </button>
-        <button type="button" class="scenario-card" data-scenario="webrtc-arrow-schema">
-          <strong>13. Native <code>mode: 'native'</code> + WebRTC 16 KB P2P &amp; Standard Schema DLQ</strong>
-          <span>Chunk <code>FBCHANGELOG\0</code> across 16 KB <code>'WRTC'</code> SCTP frames with CRC-32, validate rows via Standard Schema v1, and export Arrow IPC!</span>
-        </button>
-        <button type="button" class="scenario-card" data-scenario="object-store-pitr-pipeline">
-          <strong>14. Binary <code>.fdb</code> Bootstrap + S3/R2 WAL PITR &amp; <code>db.pipeline()</code></strong>
-          <span>Clone via <code>bootstrapStrategy: 'binary-image'</code>, ship SigV4 WAL segments via <code>createObjectStoreReplicationTarget()</code>, restore PITR, and batch via <code>db.pipeline()</code>!</span>
-        </button>
-        <button type="button" class="scenario-card" data-scenario="replica-router-arrow-stream">
-          <strong>15. Causal <code>createReplicaRouter()</code> + <code>db.table()</code> &amp; <code>queryArrowStream()</code></strong>
-          <span>Route writes to Primary with causal <code>read-your-writes</code> fencing, upsert via <code>db.table()</code>, and stream Arrow IPC V5 batches!</span>
-        </button>
-        <button type="button" class="scenario-card" data-scenario="tenant-slice-arrow-ingest">
-          <strong>16. Multi-Tenant <code>createTenantReplicationSlice()</code> + <code>db.loadArrowIpc()</code> &amp; Optimistic Rollback</strong>
-          <span>Isolate <code>TENANT_ID = 'acme'</code> with HTTP <code>403</code> guard, bulk-ingest Arrow IPC V5 via <code>FBP\x02</code>, and revert rejected optimistic writes!</span>
-        </button>
-        <button type="button" class="scenario-card" data-scenario="jwt-arrow-outbox">
-          <strong>17. WebCrypto JWT Claims + <code>bootstrapStrategy: 'arrow-ipc'</code> &amp; Durable Outbox Rebase</strong>
-          <span>Enforce <code>HS256</code> JWT tenant/role claims, stream <code>FBARSNAP</code> Arrow snapshots, mount <code>db.registerVirtualTable()</code>, and rebase <code>FB_OPTIMISTIC_OUTBOX$</code>!</span>
-        </button>
-        <button type="button" class="scenario-card" data-scenario="jwks-rls-matview-undo">
-          <strong>18. JWKS Key Rotation + Row-Level <code>rls</code> Claims, <code>db.createMaterializedView()</code> &amp; Undo/Redo</strong>
-          <span>Rotate JWKS <code>kid</code> keys, enforce per-row <code>rls</code> claims, auto-refresh materialized views (<code>FB_MATVIEWS$</code>), and selectively undo/redo local edits!</span>
-        </button>
-        <button type="button" class="scenario-card" data-scenario="sse-fanout-e2ee-hybrid-rag">
-          <strong>19. SSE Fanout Hub + Column E2EE (<code>enc:v1:</code>), Auto-Synced Quantized Hybrid RAG &amp; <code>syncDatabaseSchema()</code></strong>
-          <span>Stream live SSE <code>GET /events</code> deltas, encrypt sensitive columns with <code>createColumnEncryptionTransformer()</code>, search quantized HNSW + BM25, and diff DDL!</span>
-        </button>
-        <button type="button" class="scenario-card" data-scenario="presence-audit-chain-rag-cache">
-          <strong>20. Collaborative Presence + Merkle Audit Chain (<code>FB_AUDIT_LOG$</code>), Semantic RAG Cache &amp; FK Seeder</strong>
-          <span>Broadcast live peer cursors via <code>createPresenceRoom()</code>, verify <code>SHA-256</code> Merkle audit chains, pack MMR RAG context with <code>createSemanticCache()</code>, and scrub PII!</span>
-        </button>
-        <button type="button" class="scenario-card" data-scenario="mcp-agent-rag-ingest-otel-backup">
-          <strong>21. Guarded MCP Agent Server + Incremental RAG Ingester, OTel <code>/metrics</code> &amp; Encrypted <code>.fbkp</code> Backup</strong>
-          <span>Serve JSON-RPC <code>createFirebirdMcpServer()</code> tools, ingest Markdown via SHA-256 diffing <code>createRagIngester()</code>, propagate W3C <code>traceparent</code> + <code>/metrics</code>, and seal <code>FBKP\x01</code> backups!</span>
-        </button>
-        <button type="button" class="scenario-card" data-scenario="job-queue-graphrag-online-migrate-advisor">
-          <strong>22. Durable Job Queue &amp; Workflows + <code>WITH RECURSIVE</code> GraphRAG, Online Migrator &amp; Index Advisor</strong>
-          <span>Drain ACID <code>FB_JOB_QUEUE$</code> cron &amp; crash-safe workflows, traverse multi-hop <code>graphRagSearch()</code>, run PSQL dual-write <code>createOnlineMigrator()</code>, and advise indexes!</span>
-        </button>
-        <button type="button" class="scenario-card" data-scenario="timeseries-spatial-cdc-edge-gateway">
-          <strong>23. Time-Series LTTB + 2D Spatial R-Tree, CloudEvents v1.0 CDC Sink &amp; WinterCG Edge SQL Gateway</strong>
-          <span>Downsample telemetry via <code>createTimeSeriesStore()</code>, search Haversine <code>createSpatialIndex()</code>, sign <code>HMAC-SHA256</code> CloudEvents CDC webhooks, and serve <code>createEdgeSqlGateway()</code>!</span>
-        </button>
-        <button type="button" class="scenario-card" data-scenario="temporal-eventstore-graphql-federation">
-          <strong>24. Bitemporal <code>FOR SYSTEM_TIME AS OF</code> + Event Sourcing CQRS, Auto GraphQL/REST Gateway &amp; Sharded Federation</strong>
-          <span>Capture PSQL row history via <code>createTemporalTable()</code>, project CQRS streams in <code>createEventStore()</code>, serve batched GraphQL via <code>createAutoApiGateway()</code>, and scatter-gather <code>createShardedPool()</code>!</span>
-        </button>
-        <button type="button" class="scenario-card" data-scenario="electric-cdn-subset-subquery-jsonb-trgm">
-          <strong>25. Electric Postgres Parity: CDN <code>/v1/shape</code> + SSE, <code>subset__*</code> &amp; Subquery <code>move-in</code>/<code>move-out</code>, <code>JSONB</code> GIN &amp; <code>pg_trgm</code></strong>
-          <span>Serve immutable CDN chunks &amp; <code>live_sse=true</code> via <code>createWasmShapeServer()</code>, hydrate <code>syncMode: 'on-demand'</code> subsets + <code>autoCreateTable</code>, query <code>createJsonGinIndex()</code> + <code>createTrigramIndex()</code>, and connect Prisma!</span>
-        </button>
-        <button type="button" class="scenario-card" data-scenario="tanstack-ivm-pgwire-proxy-age-graph">
-          <strong>26. TanStack DB Collections + Algebraic <code>Z-Set</code> IVM, <code>pgwire</code> v3 Server, Electric Auth Proxy &amp; <code>AGE</code> Property Graph</strong>
-          <span>Reconcile optimistic <code>createFirebirdCollection()</code> + <code>createLiveDifferentialView()</code>, maintain <code>O(&Delta;)</code> <code>createIncrementalView()</code>, speak Postgres v3 <code>pgwire</code>, guard <code>createElectricProxy()</code> + webhooks, and match Cypher in <code>createGraphStore()</code>!</span>
-        </button>
-        <button type="button" class="scenario-card" data-scenario="crdt-rga-parquet-pgcopy-rls-2pc">
-          <strong>27. Rich-Text <code>RGA</code> / <code>OR-Map</code> CRDTs + Apache Parquet <code>PAR1</code>, <code>pgwire</code> <code>COPY</code>, SQL <code>RLS</code> Policies &amp; Distributed <code>2PC</code></strong>
-          <span>Merge concurrent <code>createCollaborativeDoc()</code> edits, push down <code>PAR1</code> row-group stats in <code>readParquet()</code>, stream <code>COPY FROM STDIN</code>, enforce PSQL <code>createRlsPolicyEngine()</code>, and commit <code>createTwoPhaseCommitCoordinator()</code>!</span>
-        </button>
-        <button type="button" class="scenario-card" data-scenario="iceberg-pgoutput-ltree-blindindex-pool">
-          <strong>28. Apache Iceberg v2 Lakehouse + <code>pgwire</code> <code>LISTEN</code>/<code>NOTIFY</code> &amp; <code>pgoutput</code>, <code>ltree</code> / Range Exclusion, Blind-Index E2EE &amp; Pool</strong>
-          <span>Time-travel <code>createIcebergTable()</code> snapshots, stream <code>START_REPLICATION</code> <code>pgoutput</code> + <code>NOTIFY</code>, query <code>createLtreeIndex()</code> + <code>createRangeExclusionIndex()</code>, search <code>createSearchableEncryption()</code>, and pool TypeORM!</span>
-        </button>
-        <button type="button" class="scenario-card" data-scenario="ingest-cowbranch-scram-sparsevec-hll">
-          <strong>29. Electric Write-Path Ingest + CoW Branching &amp; 3-Way Merge, <code>pgwire</code> <code>SCRAM-SHA-256</code> &amp; Pooler, <code>SPARSEVEC</code>/<code>ColBERT</code>/<code>PQ</code> &amp; OLAP Sketches</strong>
-          <span>Deduplicate <code>createElectricIngestServer()</code> mutators in <code>FB_MUTATION_LEDGER$</code>, 3-way merge <code>createBranchManager()</code>, verify <code>SCRAM-SHA-256</code> + <code>createPgWirePooler()</code>, rank <code>SPARSEVEC</code>/<code>ColBERT</code>/<code>PQ</code>, and merge <code>HLL</code>/<code>T-Digest</code> + Sequelize!</span>
-        </button>
-        <button type="button" class="scenario-card" data-scenario="multishape-deltalake-partman-agentmem-flight">
-          <strong>30. Atomic Multi-Shape Barriers + Delta Lake &amp; <code>PIVOT</code>/<code>QUALIFY</code>, <code>pg_partman</code> Partitioning, Agent Memory &amp; Arrow Flight RPC</strong>
-          <span>Coalesce FK-ordered <code>createAtomicMultiShapeSync()</code> in <code>FB_SHAPE_BARRIERS$</code>, checkpoint <code>createDeltaLakeTable()</code> + <code>rewriteAnalyticalSql()</code>, prune <code>createPartitionManager()</code>, recall <code>createAgentMemoryStore()</code>, and stream <code>createArrowFlightServer()</code> + MikroORM!</span>
-        </button>
-        <button type="button" class="scenario-card" data-scenario="merklebucket-roaring-dpmask-diskann-fdw">
-          <strong>31. PowerSync Merkle Sync Buckets + Roaring Bitmaps &amp; <code>ASOF JOIN</code>, Dynamic Masking / DP, <code>HALFVEC</code>/<code>DiskANN</code> &amp; SQL/MED FDW</strong>
-          <span>Reconcile <code>O(k log N)</code> <code>createSyncBucketEngine()</code> in <code>FB_SYNC_BUCKETS$</code>, intersect <code>createRoaringBitmap()</code> + <code>ASOF JOIN</code>, enforce <code>createDataPrivacyEngine()</code>, search <code>createDiskAnnIndex()</code>, and push down <code>createForeignDataWrapper()</code> + Knex!</span>
-        </button>
-        <button type="button" class="scenario-card" data-scenario="zerosync-zonemap-dbos-rabitq-graphql">
-          <strong>32. <code>Zero</code> Query AST Sync &amp; <code>HLC</code> CRDTs + Zone Maps / <code>MATCH_RECOGNIZE</code>, <code>DBOS</code> Workflows &amp; <code>Zanzibar</code>, <code>RaBitQ</code>/<code>GraphRAG</code> &amp; <code>pg_graphql</code></strong>
-          <span>Hydrate ref-counted <code>createZeroQuerySync()</code> + per-column <code>createHlcColumnCrdt()</code>, prune <code>createZoneMapIndex()</code> + <code>executeMatchRecognize()</code>, checkpoint <code>createDurableWorkflowEngine()</code> + <code>createZanzibarEngine()</code>, search <code>createRaBitQIndex()</code>/<code>createGraphRagEngine()</code>, and serve <code>createGraphqlEngine()</code> + Replicache!</span>
-        </button>
+      <!-- Live Convergence & Active Scenario Status Banner -->
+      <section class="active-scenario-bar" aria-label="Live replication convergence status">
+        <div class="active-scenario-info">
+          <span class="badge accent" id="active-scenario-badge">Interactive Sandbox</span>
+          <span class="active-scenario-summary" id="latest-event-preview">
+            Mutate Node A or Node B below, toggle network partitions, or pick a guided scenario.
+          </span>
+        </div>
+        <div class="active-scenario-meta">
+          <span class="badge ok" id="convergence-badge">✓ Converged (3 = 3 rows)</span>
+          <a class="jump-link" href="#scenarios-explorer">Guided Scenarios ↓</a>
+          <a class="jump-link" href="#inspector-panel">Inspector &amp; Hex ↓</a>
+        </div>
       </section>
 
-      <!-- Dual Database Nodes Grid -->
-      <section class="nodes-grid">
+      <!-- Dual Database Nodes Grid (Above the Fold!) -->
+      <section class="nodes-grid" aria-label="Primary and Replica database nodes">
         <!-- Node A: Primary -->
         <div class="node-card">
           <div class="node-header">
@@ -648,8 +830,178 @@
         </div>
       </section>
 
+      <!-- Categorized & Searchable Guided Scenarios Explorer -->
+      <section class="scenarios-explorer" id="scenarios-explorer" aria-label="Guided replication scenarios">
+        <div class="scenarios-header">
+          <div class="scenarios-title-wrap">
+            <h2>1-Click Guided Scenarios</h2>
+            <span class="badge" id="scenario-count-badge">Showing 32 of 32</span>
+          </div>
+          <div class="scenario-search-wrap">
+            <input
+              type="search"
+              id="scenario-search"
+              class="scenario-search"
+              placeholder="Search scenarios (CRDT, Iceberg, pgwire, RAG, WebRTC…)"
+              aria-label="Filter guided scenarios"
+            />
+          </div>
+        </div>
+
+        <div class="scenarios-filter-row">
+          <div class="scenario-tabs" role="tablist" aria-label="Scenario categories">
+            <button type="button" class="btn-sm scenario-cat-btn active" data-category="all" aria-pressed="true">
+              All (32)
+            </button>
+            <button type="button" class="btn-sm scenario-cat-btn" data-category="core" aria-pressed="false">
+              Core Sync &amp; CRDTs (1–10)
+            </button>
+            <button type="button" class="btn-sm scenario-cat-btn" data-category="wal" aria-pressed="false">
+              Native WAL, Arrow &amp; Auth (11–18)
+            </button>
+            <button type="button" class="btn-sm scenario-cat-btn" data-category="ai" aria-pressed="false">
+              Security, AI/RAG &amp; Edge (19–24)
+            </button>
+            <button type="button" class="btn-sm scenario-cat-btn" data-category="pg" aria-pressed="false">
+              Electric, Postgres &amp; Lakehouse (25–32)
+            </button>
+          </div>
+        </div>
+
+        <div class="scenarios-bar" aria-label="Interactive replication scenarios">
+          <button type="button" class="scenario-card" data-category="core" data-scenario="stream">
+            <strong>1. Primary → Replica Stream</strong>
+            <span>Insert &amp; update tasks on Primary and watch LSN journal entries replicate to Replica.</span>
+          </button>
+          <button type="button" class="scenario-card" data-category="core" data-scenario="crdt">
+            <strong>2. HLC + CRDT Counter &amp; Set Merge</strong>
+            <span>Partition edits on Row #1: increment STOCK (+5 vs +3) &amp; add TAGS on both nodes, then converge to +8 &amp; union!</span>
+          </button>
+          <button type="button" class="scenario-card" data-category="core" data-scenario="merge">
+            <strong>3. Offline Partition + 3-Way Merge</strong>
+            <span>Edit TITLE on Primary and DONE + PRIORITY on Replica for Row #1 while offline, then sync &amp; merge.</span>
+          </button>
+          <button type="button" class="scenario-card" data-category="core" data-scenario="filter">
+            <strong>4. Multi-Tenant &amp; Column Filtering</strong>
+            <span>Enable TENANT_ID='acme' + exclude SECRET_HASH, insert 'acme' &amp; 'globex' rows, and verify filtered sync.</span>
+          </button>
+          <button type="button" class="scenario-card" data-category="core" data-scenario="slots">
+            <strong>5. Lagging Slot &amp; Safe Auto-Pruning</strong>
+            <span>Register a lagging 'analytics_dr' slot in FB_REPL_SLOTS$, test pruneAcked() holdback, then advance &amp; prune.</span>
+          </button>
+          <button type="button" class="scenario-card" data-category="core" data-scenario="ddl">
+            <strong>6. Schema DDL Replication</strong>
+            <span>Record an ALTER TABLE DDL entry in FB_REPL_JOURNAL$ and replicate schema changes to Replica.</span>
+          </button>
+          <button type="button" class="scenario-card" data-category="core" data-scenario="promote">
+            <strong>7. Failover Promotion (<code>promoteReplica</code>)</strong>
+            <span>Drain pending lag, bump sequence watermarks (+100), set FB_REPL_ROLE='PRIMARY', and promote Replica!</span>
+          </button>
+          <button type="button" class="scenario-card" data-category="core" data-scenario="timetravel">
+            <strong>8. Time-Travel &amp; Rollback (<code>rewindToLsn</code>)</strong>
+            <span>Perform accidental updates/deletes, inspect historical state via asOfLsn(), and rewind back in time!</span>
+          </button>
+          <button type="button" class="scenario-card" data-category="core" data-scenario="mesh">
+            <strong>9. 3-Node Hub &amp; Spoke Mesh (<code>createReplicationHub</code>)</strong>
+            <span>Converge 3 nodes (hub, edge_eu, edge_us) with transitive routing and inspect the live Watermark Matrix!</span>
+          </button>
+          <button type="button" class="scenario-card" data-category="core" data-scenario="dlq">
+            <strong>10. Dead-Letter Queue (<code>FB_REPL_DLQ$</code>) &amp; Compaction</strong>
+            <span>Quarantine a poison row into FB_REPL_DLQ$, retry with sanitization, and compact superseded journal updates!</span>
+          </button>
+          <button type="button" class="scenario-card" data-category="wal" data-scenario="fbchangelog">
+            <strong>11. Native Engine (<code>RDB$PUBLICATIONS</code> + <code>FBCHANGELOG\0</code>)</strong>
+            <span>Enable RDB$DEFAULT publication, emit 48B ChangeLog::Header + 16B Replication::Block segments, and replay to Replica!</span>
+          </button>
+          <button type="button" class="scenario-card" data-category="wal" data-scenario="oneliner-batch">
+            <strong>12. One-Liner <code>syncDatabases()</code> + <code>IBatch</code> &amp; WS <code>FBCHANGELOG\0</code></strong>
+            <span>Open via <code>openDatabase()</code>, batch-apply 4 mutations with <code>UPDATE OR INSERT ... MATCHING</code>, and gzip-stream <code>FBCHANGELOG\0</code>!</span>
+          </button>
+          <button type="button" class="scenario-card" data-category="wal" data-scenario="webrtc-arrow-schema">
+            <strong>13. Native <code>mode: 'native'</code> + WebRTC 16 KB P2P &amp; Standard Schema DLQ</strong>
+            <span>Chunk <code>FBCHANGELOG\0</code> across 16 KB <code>'WRTC'</code> SCTP frames with CRC-32, validate rows via Standard Schema v1, and export Arrow IPC!</span>
+          </button>
+          <button type="button" class="scenario-card" data-category="wal" data-scenario="object-store-pitr-pipeline">
+            <strong>14. Binary <code>.fdb</code> Bootstrap + S3/R2 WAL PITR &amp; <code>db.pipeline()</code></strong>
+            <span>Clone via <code>bootstrapStrategy: 'binary-image'</code>, ship SigV4 WAL segments via <code>createObjectStoreReplicationTarget()</code>, restore PITR, and batch via <code>db.pipeline()</code>!</span>
+          </button>
+          <button type="button" class="scenario-card" data-category="wal" data-scenario="replica-router-arrow-stream">
+            <strong>15. Causal <code>createReplicaRouter()</code> + <code>db.table()</code> &amp; <code>queryArrowStream()</code></strong>
+            <span>Route writes to Primary with causal <code>read-your-writes</code> fencing, upsert via <code>db.table()</code>, and stream Arrow IPC V5 batches!</span>
+          </button>
+          <button type="button" class="scenario-card" data-category="wal" data-scenario="tenant-slice-arrow-ingest">
+            <strong>16. Multi-Tenant <code>createTenantReplicationSlice()</code> + <code>db.loadArrowIpc()</code> &amp; Optimistic Rollback</strong>
+            <span>Isolate <code>TENANT_ID = 'acme'</code> with HTTP <code>403</code> guard, bulk-ingest Arrow IPC V5 via <code>FBP\x02</code>, and revert rejected optimistic writes!</span>
+          </button>
+          <button type="button" class="scenario-card" data-category="wal" data-scenario="jwt-arrow-outbox">
+            <strong>17. WebCrypto JWT Claims + <code>bootstrapStrategy: 'arrow-ipc'</code> &amp; Durable Outbox Rebase</strong>
+            <span>Enforce <code>HS256</code> JWT tenant/role claims, stream <code>FBARSNAP</code> Arrow snapshots, mount <code>db.registerVirtualTable()</code>, and rebase <code>FB_OPTIMISTIC_OUTBOX$</code>!</span>
+          </button>
+          <button type="button" class="scenario-card" data-category="wal" data-scenario="jwks-rls-matview-undo">
+            <strong>18. JWKS Key Rotation + Row-Level <code>rls</code> Claims, <code>db.createMaterializedView()</code> &amp; Undo/Redo</strong>
+            <span>Rotate JWKS <code>kid</code> keys, enforce per-row <code>rls</code> claims, auto-refresh materialized views (<code>FB_MATVIEWS$</code>), and selectively undo/redo local edits!</span>
+          </button>
+          <button type="button" class="scenario-card" data-category="ai" data-scenario="sse-fanout-e2ee-hybrid-rag">
+            <strong>19. SSE Fanout Hub + Column E2EE (<code>enc:v1:</code>), Auto-Synced Quantized Hybrid RAG &amp; <code>syncDatabaseSchema()</code></strong>
+            <span>Stream live SSE <code>GET /events</code> deltas, encrypt sensitive columns with <code>createColumnEncryptionTransformer()</code>, search quantized HNSW + BM25, and diff DDL!</span>
+          </button>
+          <button type="button" class="scenario-card" data-category="ai" data-scenario="presence-audit-chain-rag-cache">
+            <strong>20. Collaborative Presence + Merkle Audit Chain (<code>FB_AUDIT_LOG$</code>), Semantic RAG Cache &amp; FK Seeder</strong>
+            <span>Broadcast live peer cursors via <code>createPresenceRoom()</code>, verify <code>SHA-256</code> Merkle audit chains, pack MMR RAG context with <code>createSemanticCache()</code>, and scrub PII!</span>
+          </button>
+          <button type="button" class="scenario-card" data-category="ai" data-scenario="mcp-agent-rag-ingest-otel-backup">
+            <strong>21. Guarded MCP Agent Server + Incremental RAG Ingester, OTel <code>/metrics</code> &amp; Encrypted <code>.fbkp</code> Backup</strong>
+            <span>Serve JSON-RPC <code>createFirebirdMcpServer()</code> tools, ingest Markdown via SHA-256 diffing <code>createRagIngester()</code>, propagate W3C <code>traceparent</code> + <code>/metrics</code>, and seal <code>FBKP\x01</code> backups!</span>
+          </button>
+          <button type="button" class="scenario-card" data-category="ai" data-scenario="job-queue-graphrag-online-migrate-advisor">
+            <strong>22. Durable Job Queue &amp; Workflows + <code>WITH RECURSIVE</code> GraphRAG, Online Migrator &amp; Index Advisor</strong>
+            <span>Drain ACID <code>FB_JOB_QUEUE$</code> cron &amp; crash-safe workflows, traverse multi-hop <code>graphRagSearch()</code>, run PSQL dual-write <code>createOnlineMigrator()</code>, and advise indexes!</span>
+          </button>
+          <button type="button" class="scenario-card" data-category="ai" data-scenario="timeseries-spatial-cdc-edge-gateway">
+            <strong>23. Time-Series LTTB + 2D Spatial R-Tree, CloudEvents v1.0 CDC Sink &amp; WinterCG Edge SQL Gateway</strong>
+            <span>Downsample telemetry via <code>createTimeSeriesStore()</code>, search Haversine <code>createSpatialIndex()</code>, sign <code>HMAC-SHA256</code> CloudEvents CDC webhooks, and serve <code>createEdgeSqlGateway()</code>!</span>
+          </button>
+          <button type="button" class="scenario-card" data-category="ai" data-scenario="temporal-eventstore-graphql-federation">
+            <strong>24. Bitemporal <code>FOR SYSTEM_TIME AS OF</code> + Event Sourcing CQRS, Auto GraphQL/REST Gateway &amp; Sharded Federation</strong>
+            <span>Capture PSQL row history via <code>createTemporalTable()</code>, project CQRS streams in <code>createEventStore()</code>, serve batched GraphQL via <code>createAutoApiGateway()</code>, and scatter-gather <code>createShardedPool()</code>!</span>
+          </button>
+          <button type="button" class="scenario-card" data-category="pg" data-scenario="electric-cdn-subset-subquery-jsonb-trgm">
+            <strong>25. Electric Postgres Parity: CDN <code>/v1/shape</code> + SSE, <code>subset__*</code> &amp; Subquery <code>move-in</code>/<code>move-out</code>, <code>JSONB</code> GIN &amp; <code>pg_trgm</code></strong>
+            <span>Serve immutable CDN chunks &amp; <code>live_sse=true</code> via <code>createWasmShapeServer()</code>, hydrate <code>syncMode: 'on-demand'</code> subsets + <code>autoCreateTable</code>, query <code>createJsonGinIndex()</code> + <code>createTrigramIndex()</code>, and connect Prisma!</span>
+          </button>
+          <button type="button" class="scenario-card" data-category="pg" data-scenario="tanstack-ivm-pgwire-proxy-age-graph">
+            <strong>26. TanStack DB Collections + Algebraic <code>Z-Set</code> IVM, <code>pgwire</code> v3 Server, Electric Auth Proxy &amp; <code>AGE</code> Property Graph</strong>
+            <span>Reconcile optimistic <code>createFirebirdCollection()</code> + <code>createLiveDifferentialView()</code>, maintain <code>O(&Delta;)</code> <code>createIncrementalView()</code>, speak Postgres v3 <code>pgwire</code>, guard <code>createElectricProxy()</code> + webhooks, and match Cypher in <code>createGraphStore()</code>!</span>
+          </button>
+          <button type="button" class="scenario-card" data-category="pg" data-scenario="crdt-rga-parquet-pgcopy-rls-2pc">
+            <strong>27. Rich-Text <code>RGA</code> / <code>OR-Map</code> CRDTs + Apache Parquet <code>PAR1</code>, <code>pgwire</code> <code>COPY</code>, SQL <code>RLS</code> Policies &amp; Distributed <code>2PC</code></strong>
+            <span>Merge concurrent <code>createCollaborativeDoc()</code> edits, push down <code>PAR1</code> row-group stats in <code>readParquet()</code>, stream <code>COPY FROM STDIN</code>, enforce PSQL <code>createRlsPolicyEngine()</code>, and commit <code>createTwoPhaseCommitCoordinator()</code>!</span>
+          </button>
+          <button type="button" class="scenario-card" data-category="pg" data-scenario="iceberg-pgoutput-ltree-blindindex-pool">
+            <strong>28. Apache Iceberg v2 Lakehouse + <code>pgwire</code> <code>LISTEN</code>/<code>NOTIFY</code> &amp; <code>pgoutput</code>, <code>ltree</code> / Range Exclusion, Blind-Index E2EE &amp; Pool</strong>
+            <span>Time-travel <code>createIcebergTable()</code> snapshots, stream <code>START_REPLICATION</code> <code>pgoutput</code> + <code>NOTIFY</code>, query <code>createLtreeIndex()</code> + <code>createRangeExclusionIndex()</code>, search <code>createSearchableEncryption()</code>, and pool TypeORM!</span>
+          </button>
+          <button type="button" class="scenario-card" data-category="pg" data-scenario="ingest-cowbranch-scram-sparsevec-hll">
+            <strong>29. Electric Write-Path Ingest + CoW Branching &amp; 3-Way Merge, <code>pgwire</code> <code>SCRAM-SHA-256</code> &amp; Pooler, <code>SPARSEVEC</code>/<code>ColBERT</code>/<code>PQ</code> &amp; OLAP Sketches</strong>
+            <span>Deduplicate <code>createElectricIngestServer()</code> mutators in <code>FB_MUTATION_LEDGER$</code>, 3-way merge <code>createBranchManager()</code>, verify <code>SCRAM-SHA-256</code> + <code>createPgWirePooler()</code>, rank <code>SPARSEVEC</code>/<code>ColBERT</code>/<code>PQ</code>, and merge <code>HLL</code>/<code>T-Digest</code> + Sequelize!</span>
+          </button>
+          <button type="button" class="scenario-card" data-category="pg" data-scenario="multishape-deltalake-partman-agentmem-flight">
+            <strong>30. Atomic Multi-Shape Barriers + Delta Lake &amp; <code>PIVOT</code>/<code>QUALIFY</code>, <code>pg_partman</code> Partitioning, Agent Memory &amp; Arrow Flight RPC</strong>
+            <span>Coalesce FK-ordered <code>createAtomicMultiShapeSync()</code> in <code>FB_SHAPE_BARRIERS$</code>, checkpoint <code>createDeltaLakeTable()</code> + <code>rewriteAnalyticalSql()</code>, prune <code>createPartitionManager()</code>, recall <code>createAgentMemoryStore()</code>, and stream <code>createArrowFlightServer()</code> + MikroORM!</span>
+          </button>
+          <button type="button" class="scenario-card" data-category="pg" data-scenario="merklebucket-roaring-dpmask-diskann-fdw">
+            <strong>31. PowerSync Merkle Sync Buckets + Roaring Bitmaps &amp; <code>ASOF JOIN</code>, Dynamic Masking / DP, <code>HALFVEC</code>/<code>DiskANN</code> &amp; SQL/MED FDW</strong>
+            <span>Reconcile <code>O(k log N)</code> <code>createSyncBucketEngine()</code> in <code>FB_SYNC_BUCKETS$</code>, intersect <code>createRoaringBitmap()</code> + <code>ASOF JOIN</code>, enforce <code>createDataPrivacyEngine()</code>, search <code>createDiskAnnIndex()</code>, and push down <code>createForeignDataWrapper()</code> + Knex!</span>
+          </button>
+          <button type="button" class="scenario-card" data-category="pg" data-scenario="zerosync-zonemap-dbos-rabitq-graphql">
+            <strong>32. <code>Zero</code> Query AST Sync &amp; <code>HLC</code> CRDTs + Zone Maps / <code>MATCH_RECOGNIZE</code>, <code>DBOS</code> Workflows &amp; <code>Zanzibar</code>, <code>RaBitQ</code>/<code>GraphRAG</code> &amp; <code>pg_graphql</code></strong>
+            <span>Hydrate ref-counted <code>createZeroQuerySync()</code> + per-column <code>createHlcColumnCrdt()</code>, prune <code>createZoneMapIndex()</code> + <code>executeMatchRecognize()</code>, checkpoint <code>createDurableWorkflowEngine()</code> + <code>createZanzibarEngine()</code>, search <code>createRaBitQIndex()</code>/<code>createGraphRagEngine()</code>, and serve <code>createGraphqlEngine()</code> + Replicache!</span>
+          </button>
+        </div>
+      </section>
+
       <!-- Bottom Inspector Panels: Journal Table + Slots + Binary Hex / Setup Code -->
-      <section class="bottom-panels">
+      <section class="bottom-panels" id="inspector-panel">
         <div class="node-card">
           <div class="node-header">
             <div class="node-title">
@@ -685,6 +1037,10 @@
             </table>
           </div>
 
+          <div class="feed-header">
+            <span>Replication Event Log</span>
+            <button type="button" class="btn-sm" id="clear-event-feed">Clear Log</button>
+          </div>
           <div class="event-feed" id="event-feed" aria-live="polite"></div>
         </div>
 
@@ -694,12 +1050,13 @@
               <h2>Replication Inspector</h2>
             </div>
             <div class="node-toolbar">
-              <button type="button" class="btn-sm" id="show-setup-code">Setup TS</button>
-              <button type="button" class="btn-sm" id="show-trigger-ddl">PSQL Trigger DDL</button>
-              <button type="button" class="btn-sm" id="show-binary-hex">Binary Segment (0x52444246)</button>
-              <button type="button" class="btn-sm" id="show-fbchangelog">FBCHANGELOG\0 (48B + Blocks)</button>
-              <button type="button" class="btn-sm" id="show-encrypted-hex">AES-GCM + Gzip (0x53444246)</button>
-              <button type="button" class="btn-sm" id="show-mesh-dlq">Mesh Matrix &amp; DLQ</button>
+              <button type="button" class="btn-sm active" id="show-setup-code" aria-pressed="true">Setup TS</button>
+              <button type="button" class="btn-sm" id="show-trigger-ddl" aria-pressed="false">PSQL Trigger DDL</button>
+              <button type="button" class="btn-sm" id="show-binary-hex" aria-pressed="false">Binary Segment (0x52444246)</button>
+              <button type="button" class="btn-sm" id="show-fbchangelog" aria-pressed="false">FBCHANGELOG\0 (48B + Blocks)</button>
+              <button type="button" class="btn-sm" id="show-encrypted-hex" aria-pressed="false">AES-GCM + Gzip (0x53444246)</button>
+              <button type="button" class="btn-sm" id="show-mesh-dlq" aria-pressed="false">Mesh Matrix &amp; DLQ</button>
+              <button type="button" class="btn-sm" id="copy-inspector-btn" title="Copy inspector contents">Copy</button>
             </div>
           </div>
           <pre class="code-pre" id="code-inspector"></pre>
@@ -709,7 +1066,9 @@
 
     <footer>
       <p>
-        <a href="./index.html">← Back to SQL Console</a> ·
+        <a href="./index.html">← Single-Threaded SQL Console</a> ·
+        <a href="./multithreaded/">Multi-Threaded SQL Console (pthreads)</a> ·
+        <a href="./api/">TypeScript API Reference</a> ·
         <a href="https://github.com/mariuz/electric-firebird/blob/main/docs/replication.md">Replication Documentation</a> ·
         <a href="https://github.com/mariuz/electric-firebird">Source on GitHub</a>
       </p>

@@ -23,6 +23,12 @@
           runs on this page — there is no database server, and nothing you type
           leaves your machine.
         </p>
+        <nav class="site-nav" aria-label="Demo pages">
+          <a href="./index.html" aria-current="page">SQL Console (Single-Threaded)</a>
+          <a href="./multithreaded/">SQL Console (Multi-Threaded)</a>
+          <a href="./replication.html">Replication Simulator</a>
+          <a href="./api/">API Reference</a>
+        </nav>
       </div>
       <div class="status" id="status" data-state="booting">
         <span class="status-dot"></span>
@@ -91,7 +97,10 @@
 
     <footer>
       <p>
-        <a href="./replication.html">Replication Simulator &amp; Demo</a> · <a href="https://github.com/mariuz/electric-firebird">Source on GitHub</a>
+        <a href="./multithreaded/">Multi-Threaded Console (pthreads + SharedArrayBuffer)</a>
+        · <a href="./replication.html">Replication Simulator &amp; Demo</a>
+        · <a href="./api/">TypeScript API Reference</a>
+        · <a href="https://github.com/mariuz/electric-firebird">Source on GitHub</a>
         · Built from
         <a href="https://github.com/FirebirdSQL/firebird">Firebird</a>
         with Emscripten
