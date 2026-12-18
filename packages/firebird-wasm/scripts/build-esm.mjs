@@ -3,8 +3,9 @@
  *
  * Why a dedicated ESM build alongside CommonJS (`dist/`):
  * 1. Bundlers (Vite, Rollup, Webpack, esbuild) only perform full cross-module
- *    dead-code elimination (`export * from './features-barrel'`) over native ESM
- *    with `"sideEffects"` metadata in `package.json`.
+ *    dead-code elimination (`export * from './features-barrel'`) over native ESM.
+ *    `dist/esm/package.json` deliberately carries NO `"sideEffects"` field: see
+ *    the comment where that file is written below.
  * 2. Node.js native ESM (`import ... from 'firebird-wasm'`) requires explicit
  *    `.js` / `/index.js` extensions on relative specifiers and a scoped
  *    `dist/esm/package.json` (`{ "type": "module" }`), while leaving `dist/wasm/`
@@ -35,12 +36,18 @@ fs.writeFileSync(
   path.join(esmDir, 'package.json'),
   JSON.stringify(
     {
+      // No "sideEffects" field here, on purpose. `firebird-browser.js` loads
+      // `replication/presets.js`, `schema.js`, `arrow-ingest.js` and others with
+      // dynamic `import()`. In a single-file esbuild bundle those modules (and all
+      // they import) become lazily initialised, and when the package declares
+      // them side-effect free esbuild leaves out the initialiser call for a
+      // *static* import of the same module. Module-level constants such as
+      // `DEFAULT_REPL_JOURNAL_TABLE` are then `undefined` at run time, and
+      // `import { openDatabase, createPublication } from 'firebird-wasm/browser'`
+      // fails with "Cannot read properties of undefined (reading 'trim')".
+      // Bundlers still drop unused declarations without the field; the cost is a
+      // few kB (see `check:bundle`, which also guards against this regression).
       type: 'module',
-      sideEffects: [
-        './browser/worker-entry.js',
-        './repl/index.js',
-        './cli.js',
-      ],
     },
     null,
     2,

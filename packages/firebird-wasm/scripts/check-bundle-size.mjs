@@ -9,10 +9,15 @@
  *    tree-shakes out > 60% of the M1–M38 feature barrel with zero manual
  *    `external` bundler configuration.
  * 3. Both ESM `import()` and CJS `require()` execute queries against WASM.
+ * 4. A single-file bundle that statically imports a module which the browser
+ *    client also loads with dynamic `import()` (`createPublication`) still has
+ *    its module-level constants initialised.
  */
 
 import { build, stop as stopEsbuild } from 'esbuild';
+import * as fs from 'node:fs';
 import { createRequire } from 'node:module';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as zlib from 'node:zlib';
@@ -104,6 +109,56 @@ export async function checkBundlesAndDualExports({ quiet = false } = {}) {
     );
   }
 
+  // Verify that lazily wrapped modules are initialised when imported statically.
+  // `replication/publication.js` is reached both through the dynamic
+  // `import('../replication/presets.js')` in firebird-browser.js and through the
+  // static re-export below. With a `"sideEffects"` list in dist/esm/package.json
+  // esbuild omitted its initialiser, leaving `DEFAULT_REPL_JOURNAL_TABLE` undefined.
+  {
+    const result = await build({
+      stdin: {
+        contents: `import { openDatabase, createPublication } from './dist/esm/browser/index.js'; export { openDatabase, createPublication };`,
+        resolveDir: pkgDir,
+        sourcefile: 'consumer-entry.mjs',
+        loader: 'js',
+      },
+      bundle: true,
+      format: 'esm',
+      platform: 'browser',
+      target: 'es2020',
+      treeShaking: true,
+      minify: true,
+      write: false,
+      logLevel: 'silent',
+    });
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'firebird-wasm-bundle-'));
+    try {
+      const bundlePath = path.join(tmpDir, 'bundle.mjs');
+      fs.writeFileSync(bundlePath, result.outputFiles[0].contents);
+      const bundled = await import(pathToFileURL(bundlePath).href);
+      const statements = [];
+      const record = async (sql) => {
+        statements.push(String(sql));
+        return { rows: [] };
+      };
+      const stubDb = { query: record, execute: record, exec: record, transaction: async (fn) => fn(stubDb) };
+      await bundled.createPublication(stubDb, {
+        name: 'bundle_check',
+        tables: [{ table: 'T', primaryKey: ['ID'], columns: ['ID'] }],
+        installTriggers: false,
+      });
+      if (!statements.some((s) => s.includes('FB_REPL_JOURNAL$'))) {
+        problems.push('Bundled createPublication did not use the default journal table name');
+      }
+    } catch (err) {
+      problems.push(
+        `Bundled createPublication failed (module constants not initialised in a single-file bundle?): ${err?.message ?? err}`,
+      );
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  }
+
   // Verify both ESM `import()` and CJS `require()` load and run a query on WASM
   const esmMod = await import(pathToFileURL(path.join(pkgDir, 'dist/esm/browser/index.js')).href);
   const cjsRequire = createRequire(import.meta.url);
@@ -129,6 +184,9 @@ export async function checkBundlesAndDualExports({ quiet = false } = {}) {
       console.log(
         `${r.name.padEnd(41)} ${fmtKb(r.minifiedBytes).padEnd(10)} ${fmtKb(r.gzipBytes).padEnd(10)} ${fmtKb(r.brotliBytes).padEnd(10)} ${fmtKb(r.budgetGzipBytes)}`,
       );
+    }
+    if (!problems.some((p) => p.startsWith('Bundled createPublication'))) {
+      console.log('bundled static + dynamic import smoke: createPublication initialised');
     }
     console.log('dual module smoke: ESM import() + CJS require() verified against WASM engine');
   }

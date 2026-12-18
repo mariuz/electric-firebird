@@ -466,7 +466,7 @@ async function main() {
       '',
       '### JavaScript ESM Bundle Sizes (`esbuild --bundle --minify`)',
       '',
-      'Because `firebird-wasm` ships native ESM (`dist/esm/`) with `"sideEffects"` declarations, bundlers eliminate unused lakehouse, ORM, GraphQL, and sync modules automatically:',
+      'Because `firebird-wasm` ships native ESM (`dist/esm/`), bundlers eliminate unused lakehouse, ORM, GraphQL, and sync modules automatically:',
       '',
       '| Consumer Entrypoint | Minified | Gzip (`-9`) | Brotli (`-11`) | Budget (Gzip) |',
       '|---------------------|---------:|------------:|---------------:|--------------:|',
