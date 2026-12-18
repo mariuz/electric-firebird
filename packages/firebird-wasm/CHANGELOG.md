@@ -4,6 +4,12 @@ All notable changes to `firebird-wasm`. This project follows
 [semantic versioning](https://semver.org/); while the major version is 0 the
 API may still move between minor releases.
 
+## Unreleased
+
+### Fixed
+
+- **Single-file bundles lost module constants (`dist/esm/package.json`):** `dist/esm/package.json` no longer declares a `"sideEffects"` list. With it, an esbuild bundle that imported both `openDatabase` and a replication export such as `createPublication` skipped the initialiser of modules that the browser client also loads with dynamic `import()`, so `createPublication()` failed with `TypeError: Cannot read properties of undefined (reading 'trim')` (`DEFAULT_REPL_JOURNAL_TABLE` was `undefined`). Unused declarations are still tree-shaken; measured on 0.30.1 the gzipped bundles grow by 0–3 kB and stay inside the `check:bundle` budgets, which now also load such a bundle and call `createPublication`.
+
 ## 1.0.0-rc.1 — 2026-12-13
 
 First release candidate for `1.0.0` (published under the `next` npm dist-tag), consolidating **M39** (Release Hardening & API Stability) and **M40** (Optional WASM Engine Packages Split).
