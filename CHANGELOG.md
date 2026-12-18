@@ -4,7 +4,9 @@ All notable changes to `firebird-wasm`. This project follows
 [semantic versioning](https://semver.org/); while the major version is 0 the
 API may still move between minor releases.
 
-## Unreleased
+## 1.0.0 — 2026-12-18
+
+First stable release (published under the `latest` npm dist-tag). Everything in `1.0.0-rc.1`, plus one fix.
 
 ### Fixed
 

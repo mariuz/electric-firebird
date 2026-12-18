@@ -13,7 +13,7 @@ npm install firebird-wasm
 | **Browser, Web Worker, or Node.js WASM (Recommended)** | `npm install firebird-wasm` | `firebird-wasm` + `firebird-wasm-engine-st` (single-threaded WASM engine via `optionalDependencies` — needs **no** `COOP`/`COEP` headers and **no** native build tools) |
 | **Multi-Threaded WASM (`SharedArrayBuffer`)** | `npm install firebird-wasm firebird-wasm-engine-mt` | Adds the `-pthread` WASM engine (`{ threads: true }`) for preemptive statement & idle timeouts on cross-origin isolated pages or Node.js |
 | **CDN-Loaded Browser App or Node Native Only** | `npm install firebird-wasm --omit=optional` | Core JS/TS library only (`0 MB` of `.wasm` in `node_modules`) — load WASM from jsDelivr/unpkg via `cdnArtifacts()`, or connect natively with `FirebirdLite` |
-| **1.0 Release Candidate (`@next`)** | `npm install firebird-wasm@next` | Latest `1.0.0-rc.*` build |
+| **Pre-releases (`@next`)** | `npm install firebird-wasm@next` | Latest release candidate, when one is newer than the stable release |
 
 ---
 
