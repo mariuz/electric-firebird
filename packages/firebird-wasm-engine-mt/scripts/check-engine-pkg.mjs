@@ -25,7 +25,11 @@ if (fs.existsSync(wasmPath)) {
 if (problems.length === 0) {
   try {
     const out = execSync('npm pack --dry-run --json --ignore-scripts', { cwd: pkgDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-    const packed = new Set(JSON.parse(out)[0].files.map((f) => f.path));
+    // npm <= 11 prints an array of packages, npm 12 an object keyed by package name.
+    const parsed = JSON.parse(out);
+    const entry = Array.isArray(parsed) ? parsed[0] : Object.values(parsed)[0];
+    if (!Array.isArray(entry?.files)) throw new Error('unexpected output from npm pack --json');
+    const packed = new Set(entry.files.map((f) => f.path));
     for (const rel of ['wasm/firebird-embedded.js', 'wasm/firebird-embedded.wasm']) {
       if (!packed.has(rel)) problems.push(`${rel} exists but npm would not pack it (an ignore file is excluding it)`);
     }

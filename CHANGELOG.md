@@ -4,9 +4,9 @@ All notable changes to `firebird-wasm`. This project follows
 [semantic versioning](https://semver.org/); while the major version is 0 the
 API may still move between minor releases.
 
-## 1.0.1 — 2026-12-19
+## 1.0.2 — 2026-12-19
 
-Repairs `1.0.0`, whose engine packages reached npm without the engine. Use this version instead of `1.0.0`.
+Repairs `1.0.0`, whose engine packages reached npm without the engine. Use this version instead of `1.0.0`. (`1.0.1` was tagged but never published to npm: its new tarball check did not understand the JSON that npm 12 prints, and refused the publish.)
 
 ### Fixed
 

@@ -1,6 +1,6 @@
 {
   "name": "firebird-wasm",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Firebird embedded database in WebAssembly — runs in the browser and Node, like PGlite for PostgreSQL",
   "main": "dist/index.js",
   "module": "dist/esm/index.js",
@@ -201,7 +201,7 @@
     "@tanstack/db": ">=0.1",
     "@tanstack/query-core": ">=5.0",
     "drizzle-orm": ">=0.30",
-    "firebird-wasm-engine-mt": "1.0.1",
+    "firebird-wasm-engine-mt": "1.0.2",
     "kysely": ">=0.27",
     "react": ">=18",
     "rxdb": ">=15.0",
@@ -282,7 +282,7 @@
     "LICENSE"
   ],
   "optionalDependencies": {
-    "firebird-wasm-engine-st": "1.0.1",
+    "firebird-wasm-engine-st": "1.0.2",
     "node-firebird-driver-native": "^3.5.0"
   },
   "publishConfig": {
