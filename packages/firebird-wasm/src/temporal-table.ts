@@ -4,6 +4,7 @@
  */
 
 import type { QueryParams, QueryResult, Row } from './types';
+import { engineHasTimeZones, epochMsNowSql } from './epoch-sql';
 
 export const DEFAULT_TEMPORAL_META_TABLE = 'FB_TEMPORAL_META$';
 export const TEMPORAL_INFINITY_MS = 9_007_199_254_740_991; // Number.MAX_SAFE_INTEGER
@@ -407,6 +408,7 @@ export function createTemporalTable<T extends Row = Row>(
       const newValsSql = cols.map((c) => `NEW.${qTmpIdent(c.name)}`).join(', ');
       const oldValsSql = cols.map((c) => `OLD.${qTmpIdent(c.name)}`).join(', ');
 
+      const nowMsSql = epochMsNowSql(await engineHasTimeZones(db));
       const triggerDdl = [
         `CREATE OR ALTER TRIGGER ${qTmpIdent(triggerUpper)} FOR ${qTmpIdent(tableUpper)}`,
         `ACTIVE AFTER INSERT OR UPDATE OR DELETE POSITION 90`,
@@ -420,7 +422,7 @@ export function createTemporalTable<T extends Row = Row>(
         `  IF (CTX_RAW IS NOT NULL AND TRIM(CTX_RAW) <> '') THEN`,
         `    NOW_MS = CAST(TRIM(CTX_RAW) AS BIGINT);`,
         `  ELSE`,
-        `    NOW_MS = DATEDIFF(MILLISECOND FROM TIMESTAMP '1970-01-01 00:00:00 UTC' TO CURRENT_TIMESTAMP);`,
+        `    NOW_MS = ${nowMsSql};`,
         `  TARGET_PK = IIF(DELETING, CAST(OLD.${qTmpIdent(pkUpper)} AS VARCHAR(256)), CAST(NEW.${qTmpIdent(pkUpper)} AS VARCHAR(256)));`,
         `  SELECT MAX("SYS_START_MS") FROM ${qTmpIdent(historyUpper)} WHERE "PK_KEY" = :TARGET_PK INTO :PREV_START;`,
         `  IF (PREV_START IS NOT NULL AND NOW_MS <= PREV_START) THEN`,

@@ -3,6 +3,7 @@
  */
 
 import type { Row } from '../types';
+import { engineHasTimeZones, epochMsNowSql } from '../epoch-sql';
 import { generateMigration, introspect } from '../browser/schema';
 import {
   DEFAULT_REPL_JOURNAL_TABLE,
@@ -172,9 +173,7 @@ export function buildReplicationTriggerDdl(
     `      :v_after,`,
     `      :v_before,`,
     `      NULL,`,
-    // The epoch literal carries its zone: a zoneless literal is read in the session time zone, which
-    // made TS differ from Date.now() by the local UTC offset.
-    `      DATEDIFF(MILLISECOND FROM TIMESTAMP '1970-01-01 00:00:00 UTC' TO CURRENT_TIMESTAMP)`,
+    `      ${epochMsNowSql(options.utcTimestamps !== false)}`,
     `    );`,
     `    POST_EVENT '${escapeSqlLiteral(eventName)}';`,
     `  END`,
@@ -277,6 +276,7 @@ export async function installReplicationTriggers(
 
   const installed: InstalledReplicationTrigger[] = [];
 
+  const utcTimestamps = await engineHasTimeZones(db);
   for (const item of options.tables) {
     const tableUpper = normalizeTableName(typeof item === 'string' ? item : item.table);
     const pkCols =
@@ -304,6 +304,7 @@ export async function installReplicationTriggers(
       nodeId,
       journalTable: options.journalTable ?? DEFAULT_REPL_JOURNAL_TABLE,
       sequenceName: options.sequenceName ?? DEFAULT_REPL_LSN_SEQUENCE,
+      utcTimestamps,
     });
 
     await execPsqlDdl(db, ddl);
