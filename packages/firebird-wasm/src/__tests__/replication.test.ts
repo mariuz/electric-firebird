@@ -1988,6 +1988,37 @@ describe('firebird-wasm/replication - real-engine regressions', () => {
     expect(ddl).toContain('"PUBLICATION"');
   });
 
+  it('stamps journal rows with UTC epoch milliseconds, whatever the session time zone', () => {
+    // A zoneless epoch literal is read in the session time zone, so TS was off by the local UTC
+    // offset (two hours ahead in Europe/Bucharest) and could not be compared with Date.now().
+    const { ddl } = buildReplicationTriggerDdl({
+      table: 'ITEMS', primaryKey: ['ID'], columns: ['ID'], publication: 'pub_ts', nodeId: 'n1',
+    });
+    expect(ddl).toContain("TIMESTAMP '1970-01-01 00:00:00 UTC' TO CURRENT_TIMESTAMP");
+    expect(ddl).not.toMatch(/TIMESTAMP '1970-01-01 00:00:00'/);
+
+    // Firebird 3 has no time zones and rejects the zoned literal.
+    const fb3 = buildReplicationTriggerDdl({
+      table: 'ITEMS', primaryKey: ['ID'], columns: ['ID'], publication: 'pub_ts', nodeId: 'n1',
+      utcTimestamps: false,
+    });
+    expect(fb3.ddl).toContain("TIMESTAMP '1970-01-01 00:00:00' TO CURRENT_TIMESTAMP");
+  });
+
+  it('installReplicationTriggers picks the timestamp form from the engine version', async () => {
+    for (const [version, zoned] of [['3.0.12', false], ['6.0.0', true]] as const) {
+      const db = createMockReplDb();
+      db.tables.set('ITEMS', [{ ID: 1, NAME: 'a' }]);
+      const origQuery = db.query.bind(db);
+      db.query = (async (sql: string, params?: QueryParams) => {
+        if (/ENGINE_VERSION/.test(sql)) return { rows: [{ V: version }] };
+        return origQuery(sql, params);
+      }) as typeof db.query;
+      await installReplicationTriggers(db, { tables: [{ table: 'ITEMS', primaryKey: 'ID', columns: ['ID', 'NAME'] }] });
+      expect(db.triggerDdlLog.join('\n').includes("00:00:00 UTC'")).toBe(zoned);
+    }
+  });
+
   it('installs PSQL trigger DDL through a transaction, not the script-splitting exec()', async () => {
     const db = createMockReplDb();
     db.tables.set('ITEMS', [{ ID: 1, NAME: 'a' }]);

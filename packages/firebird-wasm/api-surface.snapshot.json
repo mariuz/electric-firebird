@@ -1046,7 +1046,8 @@
             "primaryKey",
             "publication",
             "sequenceName",
-            "table"
+            "table",
+            "utcTimestamps"
           ]
         },
         "buildRowKeyExtractor": {
@@ -14452,7 +14453,8 @@
             "primaryKey",
             "publication",
             "sequenceName",
-            "table"
+            "table",
+            "utcTimestamps"
           ]
         },
         "buildRowKeyExtractor": {
@@ -31999,7 +32001,8 @@
             "primaryKey",
             "publication",
             "sequenceName",
-            "table"
+            "table",
+            "utcTimestamps"
           ]
         },
         "buildS3ObjectUrl": {

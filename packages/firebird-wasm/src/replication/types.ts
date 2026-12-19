@@ -286,6 +286,12 @@ export interface BuildReplicationTriggerDdlOptions {
   journalTable?: string;
   /** Sequence/generator name for atomic LSNs. @default 'FB_REPL_LSN_GEN$' */
   sequenceName?: string;
+  /**
+   * Stamp journal rows with UTC epoch milliseconds, which needs time zones (Firebird 4.0+).
+   * Pass `false` for a Firebird 3 server: `TS` is then its local wall-clock time.
+   * {@link installReplicationTriggers} sets this from the engine version. @default true
+   */
+  utcTimestamps?: boolean;
 }
 
 /** Metadata for a trigger installed by {@link installReplicationTriggers}. */
