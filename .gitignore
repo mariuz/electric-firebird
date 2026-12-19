@@ -33,3 +33,11 @@ packages/firebird-wasm/wasm/build*/
 # Misc
 .DS_Store
 *.log
+
+# Staged engine binaries of the split engine packages (copied in by
+# `npm run build`). Ignored here, at the repository root, and NOT with a
+# .gitignore inside packages/firebird-wasm-engine-*/wasm/: npm 12 applies a
+# nested .gitignore even to paths listed in "files", which published
+# 1.0.0-rc.1 and 1.0.0 of both engine packages without their engine.
+packages/firebird-wasm-engine-st/wasm/*
+packages/firebird-wasm-engine-mt/wasm/*

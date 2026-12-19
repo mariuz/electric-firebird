@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +17,21 @@ const wasmPath = path.join(pkgDir, 'wasm/firebird-embedded-st.wasm');
 if (fs.existsSync(wasmPath)) {
   const mb = fs.statSync(wasmPath).size / (1024 * 1024);
   if (mb < 1) problems.push(`wasm/firebird-embedded-st.wasm is truncated (${mb.toFixed(2)} MB)`);
+}
+
+// The files being on disk is not the files being in the tarball: npm 12 left
+// them out of 1.0.0-rc.1 and 1.0.0 because of a nested wasm/.gitignore. Ask npm
+// itself what it would publish.
+if (problems.length === 0) {
+  try {
+    const out = execSync('npm pack --dry-run --json --ignore-scripts', { cwd: pkgDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    const packed = new Set(JSON.parse(out)[0].files.map((f) => f.path));
+    for (const rel of ['wasm/firebird-embedded-st.js', 'wasm/firebird-embedded-st.wasm']) {
+      if (!packed.has(rel)) problems.push(`${rel} exists but npm would not pack it (an ignore file is excluding it)`);
+    }
+  } catch (err) {
+    problems.push(`could not list the tarball with npm pack --dry-run: ${err?.message ?? err}`);
+  }
 }
 
 if (problems.length > 0) {

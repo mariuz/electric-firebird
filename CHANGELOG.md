@@ -4,6 +4,12 @@ All notable changes to `firebird-wasm`. This project follows
 [semantic versioning](https://semver.org/); while the major version is 0 the
 API may still move between minor releases.
 
+## Unreleased
+
+### Fixed
+
+- **Engine packages published without their engine (`firebird-wasm-engine-st`, `firebird-wasm-engine-mt`):** `1.0.0-rc.1` and `1.0.0` of both engine packages reached npm with 5 files and no `wasm/firebird-embedded*.{js,wasm}`, so a default `npm install firebird-wasm` failed with `firebird-embedded-st.js not found` and `cdnArtifacts()` pointed at files that do not exist. npm 12 (used by the publish job) applies a nested `.gitignore` even to paths listed in `"files"`; the `wasm/.gitignore` in each engine package is gone and the staged binaries are ignored from the repository root instead. Each engine package's `prepublishOnly` check now asks `npm pack --dry-run` whether the engine files are really in the tarball.
+
 ## 1.0.0 — 2026-12-18
 
 First stable release (published under the `latest` npm dist-tag). Everything in `1.0.0-rc.1`, plus one fix.
