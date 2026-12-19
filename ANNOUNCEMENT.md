@@ -1,6 +1,6 @@
 # Firebird runs in the browser, Web Workers, and Node.js
 
-**electric-firebird (`firebird-wasm`) 1.0.2**
+**electric-firebird (`firebird-wasm`) 1.0.3**
 
 The [Firebird](https://firebirdsql.org) relational SQL engine compiled to WebAssembly — running inside browsers, Web Workers, Edge runtimes, and Node.js with zero native build steps. Real transactions, PSQL stored procedures & triggers, lossless `NUMERIC(38,10)` / `DECFLOAT` / `INT128` decimals, local-first sync, columnar Arrow & Parquet analytics, hybrid vector search, and a PostgreSQL `pgwire` v3 server.
 
