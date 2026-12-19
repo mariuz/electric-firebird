@@ -1,6 +1,6 @@
 {
   "name": "firebird-wasm-engine-mt",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Multi-threaded (pthreads / SharedArrayBuffer) Firebird WebAssembly engine binary for firebird-wasm (enables statement and idle timeouts on COOP/COEP isolated pages and Node.js)",
   "license": "Apache-2.0",
   "author": "mariuz",
