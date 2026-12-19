@@ -4,6 +4,12 @@ All notable changes to `firebird-wasm`. This project follows
 [semantic versioning](https://semver.org/); while the major version is 0 the
 API may still move between minor releases.
 
+## Unreleased
+
+### Fixed
+
+- **Replication journal and temporal-table timestamps were off by the local UTC offset:** the capture triggers computed epoch milliseconds from a zoneless `TIMESTAMP '1970-01-01 00:00:00'` literal, which Firebird reads in the session time zone. In Europe/Bucharest every journal `TS` (and so `entry.timestamp` and `entry.hlc`) was two hours ahead of `Date.now()`, and `last-write-wins` between nodes in different time zones compared the wrong times. The literal is now `... 00:00:00 UTC`, in the replication capture trigger and in the temporal-table history trigger. Triggers already installed keep the old expression until they are installed again (`installReplicationTriggers`, or `createPublication` with `installTriggers: true`); rows journalled before the fix keep their shifted `TS`.
+
 ## 1.0.2 — 2026-12-19
 
 Repairs `1.0.0`, whose engine packages reached npm without the engine. Use this version instead of `1.0.0`. (`1.0.1` was tagged but never published to npm: its new tarball check did not understand the JSON that npm 12 prints, and refused the publish.)

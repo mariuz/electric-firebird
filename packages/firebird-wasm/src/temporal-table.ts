@@ -420,7 +420,7 @@ export function createTemporalTable<T extends Row = Row>(
         `  IF (CTX_RAW IS NOT NULL AND TRIM(CTX_RAW) <> '') THEN`,
         `    NOW_MS = CAST(TRIM(CTX_RAW) AS BIGINT);`,
         `  ELSE`,
-        `    NOW_MS = DATEDIFF(MILLISECOND FROM TIMESTAMP '1970-01-01 00:00:00' TO CAST('NOW' AS TIMESTAMP));`,
+        `    NOW_MS = DATEDIFF(MILLISECOND FROM TIMESTAMP '1970-01-01 00:00:00 UTC' TO CURRENT_TIMESTAMP);`,
         `  TARGET_PK = IIF(DELETING, CAST(OLD.${qTmpIdent(pkUpper)} AS VARCHAR(256)), CAST(NEW.${qTmpIdent(pkUpper)} AS VARCHAR(256)));`,
         `  SELECT MAX("SYS_START_MS") FROM ${qTmpIdent(historyUpper)} WHERE "PK_KEY" = :TARGET_PK INTO :PREV_START;`,
         `  IF (PREV_START IS NOT NULL AND NOW_MS <= PREV_START) THEN`,

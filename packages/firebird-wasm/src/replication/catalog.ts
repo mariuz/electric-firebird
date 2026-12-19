@@ -172,7 +172,9 @@ export function buildReplicationTriggerDdl(
     `      :v_after,`,
     `      :v_before,`,
     `      NULL,`,
-    `      DATEDIFF(MILLISECOND FROM TIMESTAMP '1970-01-01 00:00:00' TO CURRENT_TIMESTAMP)`,
+    // The epoch literal carries its zone: a zoneless literal is read in the session time zone, which
+    // made TS differ from Date.now() by the local UTC offset.
+    `      DATEDIFF(MILLISECOND FROM TIMESTAMP '1970-01-01 00:00:00 UTC' TO CURRENT_TIMESTAMP)`,
     `    );`,
     `    POST_EVENT '${escapeSqlLiteral(eventName)}';`,
     `  END`,

@@ -1988,6 +1988,16 @@ describe('firebird-wasm/replication - real-engine regressions', () => {
     expect(ddl).toContain('"PUBLICATION"');
   });
 
+  it('stamps journal rows with UTC epoch milliseconds, whatever the session time zone', () => {
+    // A zoneless epoch literal is read in the session time zone, so TS was off by the local UTC
+    // offset (two hours ahead in Europe/Bucharest) and could not be compared with Date.now().
+    const { ddl } = buildReplicationTriggerDdl({
+      table: 'ITEMS', primaryKey: ['ID'], columns: ['ID'], publication: 'pub_ts', nodeId: 'n1',
+    });
+    expect(ddl).toContain("TIMESTAMP '1970-01-01 00:00:00 UTC' TO CURRENT_TIMESTAMP");
+    expect(ddl).not.toMatch(/TIMESTAMP '1970-01-01 00:00:00'/);
+  });
+
   it('installs PSQL trigger DDL through a transaction, not the script-splitting exec()', async () => {
     const db = createMockReplDb();
     db.tables.set('ITEMS', [{ ID: 1, NAME: 'a' }]);
