@@ -35344,6 +35344,118 @@
           ]
         }
       }
+    },
+    "./vite": {
+      "importPath": "firebird-wasm/vite",
+      "tier": "stable",
+      "exportCount": 16,
+      "exports": {
+        "buildVirtualWorkerSource": {
+          "kind": "function",
+          "signature": "(params: { viteBase: string; assetDir: string; command: \"build\" | \"serve\"; buildAssetsDir?: string; hasSt: boolean; hasMt: boolean; }) => string"
+        },
+        "default": {
+          "kind": "function",
+          "signature": "(options?: FirebirdVitePluginOptions) => VitePluginLike"
+        },
+        "FirebirdVitePluginOptions": {
+          "kind": "interface",
+          "members": [
+            "assetDir",
+            "crossOriginIsolation",
+            "projectRoot",
+            "variants"
+          ]
+        },
+        "FirebirdViteVariantMode": {
+          "kind": "type",
+          "signature": "FirebirdViteVariantMode"
+        },
+        "firebirdWasm": {
+          "kind": "function",
+          "signature": "(options?: FirebirdVitePluginOptions) => VitePluginLike"
+        },
+        "normalizeAssetDir": {
+          "kind": "function",
+          "signature": "(assetDir?: string) => string"
+        },
+        "RESOLVED_VIRTUAL_WORKER_ID": {
+          "kind": "variable",
+          "signature": "\"/0virtual:firebird-wasm/worker\""
+        },
+        "ResolvedEngineArtifact": {
+          "kind": "interface",
+          "members": [
+            "fileName",
+            "filePath",
+            "mimeType",
+            "variant"
+          ]
+        },
+        "resolveFirebirdEngineAssets": {
+          "kind": "function",
+          "signature": "(options?: { projectRoot?: string; variants?: FirebirdViteVariantMode; }) => ResolvedEngineArtifact[]"
+        },
+        "VIRTUAL_WORKER_ID": {
+          "kind": "variable",
+          "signature": "\"virtual:firebird-wasm/worker\""
+        },
+        "ViteMiddlewareRequest": {
+          "kind": "interface",
+          "members": [
+            "method",
+            "url"
+          ]
+        },
+        "ViteMiddlewareResponse": {
+          "kind": "interface",
+          "members": [
+            "end",
+            "setHeader",
+            "statusCode"
+          ]
+        },
+        "VitePluginLike": {
+          "kind": "interface",
+          "members": [
+            "config",
+            "configResolved",
+            "configurePreviewServer",
+            "configureServer",
+            "enforce",
+            "generateBundle",
+            "load",
+            "name",
+            "resolveId"
+          ]
+        },
+        "ViteResolvedConfigLike": {
+          "kind": "interface",
+          "members": [
+            "base",
+            "build",
+            "command",
+            "root"
+          ]
+        },
+        "ViteServerLike": {
+          "kind": "interface",
+          "members": [
+            "middlewares"
+          ]
+        },
+        "ViteUserConfigLike": {
+          "kind": "interface",
+          "members": [
+            "base",
+            "optimizeDeps",
+            "preview",
+            "root",
+            "server",
+            "worker"
+          ]
+        }
+      }
     }
   }
 }

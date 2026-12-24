@@ -95,6 +95,11 @@ export const SUBPATH_STABILITY = {
     importPath: 'firebird-wasm/cli',
     summary: 'Programmatic `npx firebird-wasm` CLI runner & replication server (`runCli`, `startCliReplicationServer`).',
   },
+  './vite': {
+    tier: 'stable',
+    importPath: 'firebird-wasm/vite',
+    summary: 'Zero-copy Vite bundler plugin (`firebirdWasm`, `virtual:firebird-wasm/worker`) for automatic WASM & Worker asset serving.',
+  },
   './electric-server': {
     tier: 'beta',
     importPath: 'firebird-wasm/electric-server',

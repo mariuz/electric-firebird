@@ -21,7 +21,7 @@ where it loads the build without threads.
 
 | | Bundler | Worker built by |
 |---|---|---|
-| [`vite/`](./vite) | Vite 8 (Rolldown) | `new Worker(new URL('./engine-worker.js', import.meta.url))` |
+| [`vite/`](./vite) | Vite 8 (Rolldown) + `firebird-wasm/vite` | `import 'virtual:firebird-wasm/worker'` (zero `copy-engine` script) |
 | [`webpack/`](./webpack) | webpack 5 | the same |
 
 And a full-stack ElectricSQL sync app:

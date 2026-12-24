@@ -163,6 +163,11 @@
       "import": "./dist/esm/cli.js",
       "require": "./dist/cli.js"
     },
+    "./vite": {
+      "types": "./dist/vite/index.d.ts",
+      "import": "./dist/esm/vite/index.js",
+      "require": "./dist/vite/index.js"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {

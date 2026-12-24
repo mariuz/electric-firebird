@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "copy-engine": "node copy-engine.mjs public",
-    "build": "npm run copy-engine && vite build",
+    "dev": "vite",
+    "build": "vite build",
     "preview": "vite preview --port 4174 --strictPort"
   },
   "dependencies": {

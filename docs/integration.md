@@ -24,7 +24,36 @@ A practical guide to adding `firebird-wasm` to a browser, Web Worker, bundler, o
 
 Running the WASM engine inside a dedicated Web Worker keeps long queries off the UI thread and unlocks `opfs://` direct file I/O.
 
-### Option A — Zero-Copy CDN Loading (Simplest)
+### Option A — Vite Zero-Copy Plugin (`firebird-wasm/vite`, Recommended for Vite)
+
+No `.wasm` files need to be copied into `public/`: `firebirdWasm()` serves `firebird-wasm-engine-{st,mt}` directly from `node_modules` during `vite dev` / `vite preview`, emits the engine assets during `vite build`, and provides `virtual:firebird-wasm/worker`:
+
+```ts
+// vite.config.ts
+import { defineConfig } from 'vite';
+import { firebirdWasm } from 'firebird-wasm/vite';
+
+export default defineConfig({
+  // Pass `{ crossOriginIsolation: true }` only if you want SharedArrayBuffer / pthreads
+  plugins: [firebirdWasm()],
+});
+```
+
+```ts
+// src/engine-worker.ts
+import 'virtual:firebird-wasm/worker';
+```
+
+```ts
+// src/db.ts
+import { FirebirdBrowser } from 'firebird-wasm/browser';
+
+export const db = new FirebirdBrowser('opfs://notes', {
+  worker: () => new Worker(new URL('./engine-worker.ts', import.meta.url)),
+});
+```
+
+### Option B — Zero-Copy CDN Loading (Any Bundler or Static HTML)
 
 No `.wasm` files need to be copied into your `public/` folder. `cdnArtifacts()` points at the exact matching version of `firebird-wasm-engine-st` on jsDelivr (or `{ cdn: 'unpkg' }`):
 
@@ -39,18 +68,9 @@ self.FIREBIRD_WORKER_OPTIONS = { locateFile };
 await import('firebird-wasm/browser/worker-entry');
 ```
 
-```ts
-// src/db.ts
-import { FirebirdBrowser } from 'firebird-wasm/browser';
+### Option C — Self-Hosted Static WASM Assets (`public/`, Webpack / Custom Servers)
 
-export const db = new FirebirdBrowser('opfs://notes', {
-  worker: new Worker(new URL('./engine-worker.js', import.meta.url)),
-});
-```
-
-### Option B — Self-Hosted WASM Assets (`public/`)
-
-Copy `firebird-embedded-st.js` and `firebird-embedded-st.wasm` from `node_modules/firebird-wasm-engine-st/wasm/` into your static `public/wasm/` directory (see [`examples/vite/copy-engine.mjs`](../examples/vite/copy-engine.mjs)):
+Copy `firebird-embedded-st.js` and `firebird-embedded-st.wasm` from `node_modules/firebird-wasm-engine-st/wasm/` into your static `public/wasm/` directory (see [`examples/webpack/copy-engine.mjs`](../examples/webpack/copy-engine.mjs)):
 
 ```js
 // src/engine-prelude.js

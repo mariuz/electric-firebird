@@ -1,10 +1,10 @@
 # API Stability Tiers & Deprecation Policy
 
-`firebird-wasm` exposes **29 tree-shakeable export subpaths** classified into three explicit stability tiers as the project prepares for `1.0`:
+`firebird-wasm` exposes **30 tree-shakeable export subpaths** classified into three explicit stability tiers as the project prepares for `1.0`:
 
 | Tier | Subpaths | SemVer & Compatibility Contract |
 |------|----------|---------------------------------|
-| **Stable** | 14 | Locked public signatures enforced in CI via `api-surface.snapshot.json`. No exported symbol may be removed or narrowed without a major version increment. |
+| **Stable** | 15 | Locked public signatures enforced in CI via `api-surface.snapshot.json`. No exported symbol may be removed or narrowed without a major version increment. |
 | **Beta** | 11 | Production-tested subsystems whose options or edge signatures may still gain minor refinements; breaking changes follow the deprecation policy below. |
 | **Experimental** | 4 | Adapters tracking fast-moving third-party ORM or sync protocols; signatures may evolve between minor `0.x` / `1.x` releases with release-note callouts. |
 
@@ -39,6 +39,7 @@
 | `firebird-wasm/columnar` | **Stable** | 29 | Zero-copy `FBR\x01` columnar decode, Apache Arrow IPC V5 codecs, and CSV/NDJSON stream converters. |
 | `firebird-wasm/schema` | **Stable** | 13 | Standard Schema v1 (`Zod` / `Valibot` / `ArkType`) runtime SQL result validation & typed query helpers. |
 | `firebird-wasm/cli` | **Stable** | 11 | Programmatic `npx firebird-wasm` CLI runner & replication server (`runCli`, `startCliReplicationServer`). |
+| `firebird-wasm/vite` | **Stable** | 16 | Zero-copy Vite bundler plugin (`firebirdWasm`, `virtual:firebird-wasm/worker`) for automatic WASM & Worker asset serving. |
 | `firebird-wasm/electric-server` | Beta | 26 | Firebird-backed ElectricSQL `/v1/shape` & `/v1/ingest` server (`createFirebirdShapeServer`, `createWasmShapeServer`). |
 | `firebird-wasm/tanstack` | Beta | 21 | TanStack Query v5 reactive query options & event invalidation helpers. |
 | `firebird-wasm/tanstack-db` | Beta | 13 | TanStack DB sync collections, differential live joins, and optimistic mutations. |

@@ -2385,11 +2385,13 @@ Next-horizon improvements across **Replication**, **Speed & Performance**, **Int
 
 ### M43 — Zero-Copy Bundler Plugin (`firebird-wasm/vite`) & Automatic Worker/WASM Asset Serving
 
-- [ ] **1. First-class Vite plugin (`firebird-wasm/vite`).**
-      Serve `firebird-wasm-engine-st` and `firebird-wasm-engine-mt` `.wasm`/glue assets automatically in `vite dev`, emit content-hashed assets in
-      `vite build`, and optionally inject scoped COOP/COEP headers in dev/preview when `threads: true` — eliminating custom `copy-engine.mjs` scripts.
-- [ ] **2. Migrate `examples/vite` & bundler integration docs to `firebird-wasm/vite`.**
-      Verify `vite build` + `vite preview` in Playwright both with and without cross-origin isolation.
+- [x] **1. First-class Vite plugin (`firebird-wasm/vite`, `src/vite/index.ts`).**
+      Serve `firebird-wasm-engine-st` and `firebird-wasm-engine-mt` `.wasm`/glue assets automatically in `vite dev` & `vite preview`, emit assets in
+      `vite build`, provide the 1-line `virtual:firebird-wasm/worker` Worker entry module, auto-exclude `firebird-wasm*` from `optimizeDeps`, and optionally
+      inject COOP/COEP headers (`crossOriginIsolation: true | 'credentialless'`) — eliminating custom `copy-engine.mjs` scripts.
+- [x] **2. Migrate `examples/vite`, add `m43-features.test.ts` & verify Playwright bundler E2E.**
+      Delete `examples/vite/copy-engine.mjs` and `examples/vite/src/engine-prelude.js`, build `examples/vite` purely through `firebirdWasm()`, and verify
+      isolated (`-pthread`) and non-isolated (single-threaded) execution in Chromium Playwright.
 
 ---
 
