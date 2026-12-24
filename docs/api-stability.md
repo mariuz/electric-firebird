@@ -25,8 +25,8 @@
 
 | Subpath Import | Stability Tier | Exported Symbols | Purpose |
 |----------------|----------------|------------------|---------|
-| `firebird-wasm` | **Stable** | 1705 | Unified Node.js & WASM entry point (`openDatabase`, `FirebirdLite`, `FirebirdBrowser`, `FirebirdError`). |
-| `firebird-wasm/browser` | **Stable** | 1748 | Browser/Worker WASM entry point (`FirebirdBrowser`, `DirectTransport`, `WorkerTransport`, `IndexedDBVFS`, `OPFSVFS`). |
+| `firebird-wasm` | **Stable** | 1713 | Unified Node.js & WASM entry point (`openDatabase`, `FirebirdLite`, `FirebirdBrowser`, `FirebirdError`). |
+| `firebird-wasm/browser` | **Stable** | 1756 | Browser/Worker WASM entry point (`FirebirdBrowser`, `DirectTransport`, `WorkerTransport`, `IndexedDBVFS`, `OPFSVFS`). |
 | `firebird-wasm/browser/worker-entry` | **Stable** | 2 | Dedicated Web Worker engine runtime entry point (`serveEngine`). |
 | `firebird-wasm/react` | **Stable** | 48 | React provider & reactive hooks (`FirebirdProvider`, `useLiveQuery`, `useTable`, `useOptimisticMutation`). |
 | `firebird-wasm/vue` | **Stable** | 42 | Vue 3 plugin & reactive composables (`provideFirebird`, `useLiveQuery`, `useTable`). |

@@ -4,7 +4,7 @@
     ".": {
       "importPath": "firebird-wasm",
       "tier": "stable",
-      "exportCount": 1705,
+      "exportCount": 1713,
       "exports": {
         "adcDistance": {
           "kind": "function",
@@ -889,6 +889,7 @@
             "multiTab",
             "onPersistError",
             "sharedReads",
+            "templateCache",
             "threads",
             "transport",
             "types",
@@ -1242,6 +1243,10 @@
         "classifyDdlStatement": {
           "kind": "function",
           "signature": "(ddlSql: string) => ClassifiedDdlStatement"
+        },
+        "clearDatabaseTemplateCache": {
+          "kind": "function",
+          "signature": "() => void"
         },
         "CliReplicationServerHandle": {
           "kind": "interface",
@@ -2871,6 +2876,15 @@
             "parentId",
             "sharedPages",
             "uniquePages"
+          ]
+        },
+        "DatabaseTemplateCacheStats": {
+          "kind": "interface",
+          "members": [
+            "cachedVariants",
+            "hits",
+            "misses",
+            "templateBytes"
           ]
         },
         "DataPrivacyDatabaseExecutor": {
@@ -4558,6 +4572,10 @@
           "kind": "function",
           "signature": "(sparse: readonly TimeSeriesBucketRow[], options: { startMs: number; endMs: number; bucketMs: number; mode: TimeSeriesGapFillMode; }) => TimeSeriesBucketRow[]"
         },
+        "findBytesInHeaderPage": {
+          "kind": "function",
+          "signature": "(haystack: Uint8Array, needle: Uint8Array) => number"
+        },
         "FirebirdBrowser": {
           "kind": "class",
           "members": [
@@ -4679,6 +4697,7 @@
             "multiTab",
             "onPersistError",
             "sharedReads",
+            "templateCache",
             "threads",
             "transport",
             "types",
@@ -5391,6 +5410,10 @@
           "kind": "function",
           "signature": "(fieldType: number, subType: number, scale: number, precision: number, length: number) => { dataType: FirebirdTypeName; typeName: string; }"
         },
+        "formatFirebirdGuidBytes": {
+          "kind": "function",
+          "signature": "(bytes: Uint8Array) => string"
+        },
         "formatHalfVec": {
           "kind": "function",
           "signature": "(bytes: Uint8Array) => string"
@@ -5455,6 +5478,10 @@
           "kind": "function",
           "signature": "(extractable?: boolean) => Promise<CryptoKey>"
         },
+        "generateFirebirdGuidBytes": {
+          "kind": "function",
+          "signature": "() => Uint8Array"
+        },
         "generateKyselyTypes": {
           "kind": "function",
           "signature": "(source: IntrospectableSource, options?: KyselyCodegenOptions) => Promise<string>"
@@ -5516,6 +5543,10 @@
         "getAppliedMigrations": {
           "kind": "function",
           "signature": "(db: MigrationExecutor, options?: Pick<MigrateOptions, \"tableName\">) => Promise<AppliedMigration[]>"
+        },
+        "getDatabaseTemplateCacheStats": {
+          "kind": "function",
+          "signature": "() => DatabaseTemplateCacheStats"
         },
         "getEnginePublicationStatus": {
           "kind": "function",
@@ -7875,6 +7906,7 @@
             "multiTab",
             "onPersistError",
             "sharedReads",
+            "templateCache",
             "threads",
             "transport",
             "types",
@@ -8328,6 +8360,10 @@
         "parseFirebirdError": {
           "kind": "function",
           "signature": "(errorOrMessage: unknown, sql?: string) => FirebirdErrorDetails"
+        },
+        "parseFirebirdGuidBytes": {
+          "kind": "function",
+          "signature": "(guidText: string) => Uint8Array | null"
         },
         "parseGeoGeometry": {
           "kind": "function",
@@ -9775,6 +9811,10 @@
             "traceId",
             "traceparent"
           ]
+        },
+        "refreshOdsHeaderGuid": {
+          "kind": "function",
+          "signature": "(templateImage: Uint8Array, guidOffset?: number, nextGuidBytes?: Uint8Array) => { image: Uint8Array; guidOffset: number; guid: string; }"
         },
         "RegisteredRoutine": {
           "kind": "interface",
@@ -13349,7 +13389,7 @@
     "./browser": {
       "importPath": "firebird-wasm/browser",
       "tier": "stable",
-      "exportCount": 1748,
+      "exportCount": 1756,
       "exports": {
         "acquireDatabaseLock": {
           "kind": "function",
@@ -14296,6 +14336,7 @@
             "multiTab",
             "onPersistError",
             "sharedReads",
+            "templateCache",
             "threads",
             "transport",
             "types",
@@ -14653,6 +14694,10 @@
         "classifyDdlStatement": {
           "kind": "function",
           "signature": "(ddlSql: string) => ClassifiedDdlStatement"
+        },
+        "clearDatabaseTemplateCache": {
+          "kind": "function",
+          "signature": "() => void"
         },
         "CloudEventV1": {
           "kind": "interface",
@@ -16281,6 +16326,15 @@
             "uniquePages"
           ]
         },
+        "DatabaseTemplateCacheStats": {
+          "kind": "interface",
+          "members": [
+            "cachedVariants",
+            "hits",
+            "misses",
+            "templateBytes"
+          ]
+        },
         "DataPrivacyDatabaseExecutor": {
           "kind": "interface",
           "members": [
@@ -17066,6 +17120,7 @@
           "kind": "interface",
           "members": [
             "locateFile",
+            "templateCache",
             "threads",
             "wasmBinary"
           ]
@@ -18175,6 +18230,10 @@
           "kind": "function",
           "signature": "(sparse: readonly TimeSeriesBucketRow[], options: { startMs: number; endMs: number; bucketMs: number; mode: TimeSeriesGapFillMode; }) => TimeSeriesBucketRow[]"
         },
+        "findBytesInHeaderPage": {
+          "kind": "function",
+          "signature": "(haystack: Uint8Array, needle: Uint8Array) => number"
+        },
         "FirebirdBrowser": {
           "kind": "class",
           "members": [
@@ -18296,6 +18355,7 @@
             "multiTab",
             "onPersistError",
             "sharedReads",
+            "templateCache",
             "threads",
             "transport",
             "types",
@@ -18865,6 +18925,10 @@
           "kind": "function",
           "signature": "(fieldType: number, subType: number, scale: number, precision: number, length: number) => { dataType: FirebirdTypeName; typeName: string; }"
         },
+        "formatFirebirdGuidBytes": {
+          "kind": "function",
+          "signature": "(bytes: Uint8Array) => string"
+        },
         "formatHalfVec": {
           "kind": "function",
           "signature": "(bytes: Uint8Array) => string"
@@ -18942,6 +19006,10 @@
           "kind": "function",
           "signature": "(extractable?: boolean) => Promise<CryptoKey>"
         },
+        "generateFirebirdGuidBytes": {
+          "kind": "function",
+          "signature": "() => Uint8Array"
+        },
         "generateKyselyTypes": {
           "kind": "function",
           "signature": "(source: IntrospectableSource, options?: KyselyCodegenOptions) => Promise<string>"
@@ -19003,6 +19071,10 @@
         "getAppliedMigrations": {
           "kind": "function",
           "signature": "(db: MigrationExecutor, options?: Pick<MigrateOptions, \"tableName\">) => Promise<AppliedMigration[]>"
+        },
+        "getDatabaseTemplateCacheStats": {
+          "kind": "function",
+          "signature": "() => DatabaseTemplateCacheStats"
         },
         "getEnginePublicationStatus": {
           "kind": "function",
@@ -21468,6 +21540,7 @@
             "multiTab",
             "onPersistError",
             "sharedReads",
+            "templateCache",
             "threads",
             "transport",
             "types",
@@ -21917,6 +21990,10 @@
         "parseFirebirdError": {
           "kind": "function",
           "signature": "(errorOrMessage: unknown, sql?: string) => FirebirdErrorDetails"
+        },
+        "parseFirebirdGuidBytes": {
+          "kind": "function",
+          "signature": "(guidText: string) => Uint8Array | null"
         },
         "parseGeoGeometry": {
           "kind": "function",
@@ -23342,6 +23419,10 @@
             "traceId",
             "traceparent"
           ]
+        },
+        "refreshOdsHeaderGuid": {
+          "kind": "function",
+          "signature": "(templateImage: Uint8Array, guidOffset?: number, nextGuidBytes?: Uint8Array) => { image: Uint8Array; guidOffset: number; guid: string; }"
         },
         "RegisteredRoutine": {
           "kind": "interface",

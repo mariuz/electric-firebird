@@ -96,6 +96,12 @@ export interface FirebirdBrowserOptions {
   locateFile?: (filename: string) => string;
   /** Which build the engine loads in Node (`threads`). */
   threads?: boolean | 'auto';
+  /**
+   * Reuse a cached pristine ODS `.fdb` template image (with a freshly generated
+   * header `DB_GUID` per clone) when creating new databases (`M41`).
+   * @default true
+   */
+  templateCache?: boolean;
   /** Worker running the engine (or factory for `multiTab: 'shared'`). */
   worker?: Worker | (() => Worker);
   /** Custom transport seam (takes precedence over `worker`). */

@@ -56,6 +56,7 @@ import {
   unmountOpfsDatabase,
   type OpfsSyncHandleLike,
 } from './opfs-chunk-io';
+import { createDatabaseWithTemplateCache } from './template-cache';
 import {
   engineError,
   toFields,
@@ -221,11 +222,13 @@ export class DirectTransport implements EngineTransport {
 
   async createDatabase(path: string): Promise<EngineHandle> {
     const mod = this.module;
-    const handle = this.withString(path, (p) => mod._fb_create_database(p));
-    if (handle === 0) {
-      throw engineError(mod, `Failed to create database "${path}"`);
-    }
-    return handle;
+    return createDatabaseWithTemplateCache({
+      mod,
+      opfsHandle: this.opfsHandle,
+      path,
+      enabled: this.options.templateCache !== false,
+      onError: (msg) => engineError(mod, msg),
+    });
   }
 
   async attachDatabase(path: string): Promise<EngineHandle> {

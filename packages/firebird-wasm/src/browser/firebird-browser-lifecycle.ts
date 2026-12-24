@@ -377,6 +377,7 @@ export function createBrowserEngineTransport(ctx: {
       wasmBinary: ctx.options.wasmBinary,
       locateFile: ctx.options.locateFile,
       threads: ctx.options.threads,
+      templateCache: ctx.options.templateCache,
     });
   };
 

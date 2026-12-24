@@ -178,7 +178,7 @@ function fallbackBuildTriggerDdl({
     `      '${publication}',`,
     `      '${table.toUpperCase()}',`,
     `      :v_op, :v_key, :v_after, :v_before, NULL,`,
-    `      DATEDIFF(MILLISECOND FROM TIMESTAMP '1970-01-01 00:00:00' TO CURRENT_TIMESTAMP)`,
+    `      DATEDIFF(MILLISECOND FROM TIMESTAMP '1970-01-01 00:00:00 UTC' TO CURRENT_TIMESTAMP)`,
     `    );`,
     `    POST_EVENT '${eventName}';`,
     `  END`,

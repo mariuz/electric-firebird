@@ -1,8 +1,9 @@
 # Changelog
 
-All notable changes to `firebird-wasm`. This project follows
-[semantic versioning](https://semver.org/); while the major version is 0 the
-API may still move between minor releases.
+All notable changes to `firebird-wasm`, `firebird-wasm-engine-st`, and
+`firebird-wasm-engine-mt`. This project follows
+[semantic versioning](https://semver.org/); stable subpath exports are locked by
+[`docs/api-stability.md`](./docs/api-stability.md).
 
 ## 1.0.3 — 2026-12-19
 

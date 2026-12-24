@@ -76,3 +76,13 @@ export * from './dbos-zanzibar';
 export * from './vector/rabitq-graphrag';
 export * from './pg-graphql';
 export * from './replicache';
+export {
+  parseFirebirdGuidBytes,
+  formatFirebirdGuidBytes,
+  generateFirebirdGuidBytes,
+  findBytesInHeaderPage,
+  refreshOdsHeaderGuid,
+  getDatabaseTemplateCacheStats,
+  clearDatabaseTemplateCache,
+  type DatabaseTemplateCacheStats,
+} from './browser/template-cache';

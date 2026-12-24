@@ -278,4 +278,10 @@ export interface DirectTransportOptions {
   locateFile?: (filename: string) => string;
   /** Which build to load; see {@link import('../wasm-loader').WasmLoadOptions.threads}. */
   threads?: boolean | 'auto';
+  /**
+   * Reuse a cached pristine ODS `.fdb` template image (with a freshly generated
+   * header `DB_GUID` per clone) when creating new databases (`M41`).
+   * @default true
+   */
+  templateCache?: boolean;
 }

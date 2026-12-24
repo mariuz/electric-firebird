@@ -5,7 +5,7 @@ electric-firebird's stated goal is "Firebird embedded in WASM, similar to
 that goal actually is, compares the API surface against PGlite feature by
 feature, and proposes a staged roadmap.
 
-Last reviewed: 2026-11-10.
+Last reviewed: 2026-12-24 (`v1.0.3` published on npm).
 
 ---
 
@@ -2350,6 +2350,63 @@ Next-horizon improvements across **Replication**, **Speed & Performance**, **Int
 - [x] **5. End-to-end split-package integration tests (`m40-features.test.ts`) & documentation (`README.md`, `docs/builds.md`, `docs/releasing.md`).**
       Verify CJS & ESM loading from `firebird-wasm-engine-st` and `firebird-wasm-engine-mt`, `wasmEnginePackage()`, `cdnArtifacts()`, `< 2.50 MB` slim core
       footprint, `check-publish.mjs` multi-package validation, and keep every non-test `.ts` file strictly `< 1,000` lines.
+
+---
+
+### M41 — Post-`1.0.3` Hygiene & Fast Template `.fdb` Database Cloning (`3x–7x` Faster Database Creation)
+
+- [x] **1. Post-`1.0.3` release/docs alignment & npm dist-tag safeguard (`CHANGELOG.md`, `docs/releasing.md`, `demo/public/replication.js`, `scripts/cleanup-npm-tags.mjs`).**
+      Update `CHANGELOG.md` from `0.x` wording to `1.x` stability locking, update `demo/public/replication.js`'s standalone fallback trigger DDL to use
+      `TIMESTAMP '1970-01-01 00:00:00 UTC'` matching `1.0.3`, document `next` dist-tag & `1.0.0`/`1.0.0-rc.1` deprecation workflow in `docs/releasing.md`,
+      and add `scripts/cleanup-npm-tags.mjs` to audit/apply stale `next` dist-tag & deprecation cleanups across all three published packages.
+- [x] **2. Lazy ODS template `.fdb` caching & fast-clone database bootstrap (`src/browser/template-cache.ts`, `DirectTransport`, `FirebirdBrowser`).**
+      Cache a pristine detached post-`_fb_create_database` `.fdb` byte image on first creation in a WASM module/Worker, refresh each cloned database's
+      16-byte `Ods::header_page` `DB_GUID` (compatible with both ODS 13 / Firebird 5.0 LTS and ODS 14 / Firebird 6.0) so every cloned instance receives a
+      unique `RDB$GET_CONTEXT('SYSTEM', 'DB_GUID')` for native `"FBCHANGELOG\0"` replication, and support `templateCache?: boolean` opt-out (`default: true`).
+- [x] **3. End-to-end template-cloning & GUID-uniqueness tests (`m41-features.test.ts`).**
+      Verify byte-level catalog & data isolation across cloned `memory://` and `DirectTransport` databases, unique `DB_GUID` generation across clones,
+      ODS 13 & ODS 14 GUID patching helpers, cache hit/miss telemetry, `templateCache: false` opt-out, zero stub-ABI call-log regressions, and `< 1,000`
+      lines per non-test `.ts` file.
+
+---
+
+### M42 — Preemptive Statement Timeouts & Out-of-Band `SharedArrayBuffer` Query Cancellation (`firebird-wasm-engine-mt`)
+
+- [ ] **1. Out-of-band `SharedArrayBuffer` cancellation channel between `WorkerTransport` and `serveEngine`.**
+      Allocate a shared `Int32Array` cancellation control word when `SharedArrayBuffer` is available so `AbortSignal` and `{ timeoutMs }` can signal
+      in-flight synchronous C++ WASM calls without waiting behind the Worker's blocked JS `onmessage` queue.
+- [ ] **2. Embedded `-pthread` `TimeoutTimer` wakeup & interactive `/multithreaded/` cancellation showcase.**
+      Ensure `IStatement::setTimeout()` / `cancelOperation()` preempts long-running scans cleanly at sub-second granularity on `firebird-wasm-engine-mt`,
+      leaving the Worker and attachment immediately reusable for follow-up queries.
+
+---
+
+### M43 — Zero-Copy Bundler Plugin (`firebird-wasm/vite`) & Automatic Worker/WASM Asset Serving
+
+- [ ] **1. First-class Vite plugin (`firebird-wasm/vite`).**
+      Serve `firebird-wasm-engine-st` and `firebird-wasm-engine-mt` `.wasm`/glue assets automatically in `vite dev`, emit content-hashed assets in
+      `vite build`, and optionally inject scoped COOP/COEP headers in dev/preview when `threads: true` — eliminating custom `copy-engine.mjs` scripts.
+- [ ] **2. Migrate `examples/vite` & bundler integration docs to `firebird-wasm/vite`.**
+      Verify `vite build` + `vite preview` in Playwright both with and without cross-origin isolation.
+
+---
+
+### M44 — Interactive SQL Console QoL & Live Dual-WASM Engine Mode on `replication.html`
+
+- [ ] **1. Optional "Live Dual Firebird WASM Engines" execution mode on `replication.html`.**
+      Allow toggling between the instant simulator and two real `FirebirdBrowser` (`memory://primary`, `memory://replica`) Web Workers executing real
+      `FB_REPL_TRG$` PSQL triggers and `"FBCHANGELOG\0"` binary segments in the browser.
+- [ ] **2. SQL Console schema browser, `.fdb` / Parquet import-export & URL query permalinks.**
+      Add a live `introspect()` schema tree sidebar, drag-and-drop `.fdb` open + 1-click `.fdb` / Apache Parquet download, and shareable `#sql=` URL links.
+
+---
+
+### M45 — `1.x` Beta-to-Stable Subpath Promotion & Core Tarball Footprint Optimization
+
+- [ ] **1. Promote battle-tested Beta subpaths (`./parquet`, `./pgwire`, `./electric`, `./tanstack-db`) to `Stable`.**
+      Lock their `.d.ts` public contracts in `api-surface.snapshot.json` under `npm run check:api`.
+- [ ] **2. Shared internal chunking & tree-shaking audit.**
+      Reduce duplicate code emission between CJS (`dist/`) and ESM (`dist/esm/`) outputs to shrink the core `firebird-wasm` tarball well below `1.5 MB` packed.
 
 ---
 

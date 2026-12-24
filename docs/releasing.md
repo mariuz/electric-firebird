@@ -77,12 +77,12 @@ cd packages/firebird-wasm
 npm pack --dry-run
 ```
 
-Expect roughly (both single-threaded and threaded `.wasm` builds + dual ESM `dist/esm/` and CJS `dist/` + `.d.ts` declarations, with `*.map` excluded):
+Expect roughly (slim dual ESM `dist/esm/` + CJS `dist/` + `.d.ts` declarations in `firebird-wasm`, with the compiled `.wasm` binaries packaged separately in `firebird-wasm-engine-st` and `firebird-wasm-engine-mt`):
 
 ```
-package size:  8.6 MB
-unpacked size: 30.6 MB
-total files:   777
+firebird-wasm:            ~1.9 MB packed /  ~9.5 MB unpacked
+firebird-wasm-engine-st:  ~3.4 MB packed / ~10.4 MB unpacked
+firebird-wasm-engine-mt:  ~3.5 MB packed / ~10.5 MB unpacked
 ```
 
 If you see thousands of files or hundreds of megabytes, the `files` field in
@@ -198,6 +198,18 @@ Register the same GitHub Actions Trusted Publisher entry on `npmjs.com` for **`f
 ```bash
 npm view firebird-wasm
 npm dist-tag ls firebird-wasm
+npm dist-tag ls firebird-wasm-engine-st
+npm dist-tag ls firebird-wasm-engine-mt
+```
+
+When promoting a stable `latest` release that supersedes an earlier `next` release candidate (for example after `1.0.3` supersedes `1.0.0-rc.1`), remove or advance the `next` dist-tag across all three packages so `npm install firebird-wasm@next` never resolves to an older pre-release, and deprecate any superseded broken versions:
+
+```bash
+for pkg in firebird-wasm firebird-wasm-engine-st firebird-wasm-engine-mt; do
+  npm dist-tag rm "$pkg" next
+  npm deprecate "${pkg}@1.0.0-rc.1" "Superseded by 1.0.3 (1.0.0-rc.1 engine packages omitted .wasm binaries)"
+  npm deprecate "${pkg}@1.0.0" "Repaired in 1.0.2+ (1.0.0 engine packages omitted .wasm binaries)"
+done
 ```
 
 Check the package page renders the README, and install it once from the real
