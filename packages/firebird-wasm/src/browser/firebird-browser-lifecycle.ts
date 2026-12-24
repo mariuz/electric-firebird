@@ -51,6 +51,7 @@ export interface BrowserQueryRunnerHost {
   createUdrExecutor: (txHandle: EngineHandle) => UdrSqlExecutor;
   profiler: QueryProfiler;
   captureIo: () => Promise<PageIoCounters | null>;
+  prepareCancellable?: (options?: { timeoutMs?: number; signal?: AbortSignal }) => Promise<void>;
   applyOneShotTimeout: (timeoutMs?: number) => Promise<void>;
   cancelOperation: () => Promise<void>;
   serialize: (params: QueryParams) => QueryParams;
@@ -69,6 +70,10 @@ export async function executeBrowserQuery<T = Row>(
   validateTimeoutMs(queryOpts.timeoutMs);
 
   await host.ensureReady();
+  if (queryOpts.timeoutMs !== undefined || queryOpts.signal !== undefined) {
+    await host.prepareCancellable?.(queryOpts);
+  }
+  const dbHandle = host.getDbHandle();
 
   const rowMode = queryOpts.rowMode ?? 'object';
   const binaryBlobs = host.types?.binary === true;
@@ -88,8 +93,6 @@ export async function executeBrowserQuery<T = Row>(
       return finalizeQueryResultWithSchema(typedIntercepted, schema, rowMode);
     }
   }
-
-  const dbHandle = host.getDbHandle();
 
   if (!hasTransactionOptions(queryOpts)) {
     const startedAt = host.profiler.begin();
@@ -178,7 +181,9 @@ export async function executeBrowserQuery<T = Row>(
     });
     return typed;
   } catch (err) {
-    await host.engine.rollback(txHandle).catch(() => undefined);
+    if (host.getDbHandle() !== 0) {
+      await host.engine.rollback(txHandle).catch(() => undefined);
+    }
     host.profiler.end({
       startedAt,
       sql: statement.sql,
@@ -367,11 +372,14 @@ export function createBrowserEngineTransport(ctx: {
   options: FirebirdBrowserOptions;
   onServedMutation: () => void;
   onEngineReplaced: () => Promise<void>;
+  onWorkerRespawned?: () => void;
 }): { engine: EngineTransport; shared: SharedEngineTransport | null } {
   const createLocal = (): EngineTransport => {
     const worker = ctx.options.worker;
     if (worker) {
-      return new WorkerTransport(typeof worker === 'function' ? worker() : worker);
+      return new WorkerTransport(worker, {
+        onWorkerRespawned: ctx.onWorkerRespawned,
+      });
     }
     return new DirectTransport({
       wasmBinary: ctx.options.wasmBinary,
@@ -494,6 +502,73 @@ export class BrowserPersistScheduler {
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
     removeEventListener('pagehide', this.onPageHide);
   }
+}
+
+export async function prepareCancellableBrowserCall(ctx: {
+  engine: EngineTransport;
+  mayPersist: boolean;
+  ephemeral: boolean;
+  dbPath: string;
+  persist: () => Promise<void>;
+  setEphemeralCheckpoint: (bytes: Uint8Array) => void;
+}): Promise<void> {
+  const respawnable = Boolean(
+    (ctx.engine as { supportsRespawn?: boolean }).supportsRespawn,
+  );
+  if (!respawnable) return;
+  if (ctx.mayPersist) {
+    await ctx.persist();
+  } else if (ctx.ephemeral) {
+    const snapshot = await ctx.engine.readFile(ctx.dbPath);
+    if (snapshot.byteLength > 0) {
+      ctx.setEphemeralCheckpoint(snapshot);
+    }
+  }
+}
+
+export async function recoverBrowserAfterWorkerRespawn(ctx: {
+  isClosed: () => boolean;
+  opfs: boolean;
+  ephemeral: boolean;
+  fileName: string;
+  options: FirebirdBrowserOptions;
+  engine: EngineTransport;
+  getDbPath: () => string;
+  mayPersist: boolean;
+  exportStored: () => Promise<Uint8Array>;
+  ephemeralCheckpoint: Uint8Array | null;
+  setOpfsPath: (p: string) => void;
+  setDbHandle: (h: EngineHandle) => void;
+  applyIcuLocaleData: (data: Uint8Array | ArrayBufferLike) => Promise<void>;
+}): Promise<void> {
+  if (ctx.isClosed()) return;
+  await ctx.engine.init();
+  if (ctx.options.icuLocaleData) {
+    const localeBytes =
+      typeof ctx.options.icuLocaleData === 'function'
+        ? await ctx.options.icuLocaleData()
+        : ctx.options.icuLocaleData;
+    await ctx.applyIcuLocaleData(localeBytes);
+  }
+  if (ctx.opfs) {
+    ctx.setOpfsPath(await ctx.engine.mountOpfs(ctx.fileName));
+  }
+  const handle = await openBrowserDatabaseFile({
+    engine: ctx.engine,
+    dbPath: ctx.getDbPath(),
+    mayPersist: ctx.mayPersist,
+    exportStored: ctx.exportStored,
+    loadDataDir:
+      ctx.ephemeral && ctx.ephemeralCheckpoint
+        ? ctx.ephemeralCheckpoint
+        : ctx.options.loadDataDir,
+    loadDataStream:
+      ctx.ephemeral && ctx.ephemeralCheckpoint
+        ? undefined
+        : ctx.options.loadDataStream,
+    sharedReads: ctx.options.sharedReads,
+  });
+  ctx.setDbHandle(handle);
 }
 
 export async function reopenBrowserDatabaseAfterEngineChange(ctx: {

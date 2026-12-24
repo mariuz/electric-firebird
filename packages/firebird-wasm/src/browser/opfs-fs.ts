@@ -242,7 +242,23 @@ export async function openDatabaseHandle(
     : ((await navigator.storage.getDirectory()) as unknown as OpfsDirectoryHandle);
   const dir = await root.getDirectoryHandle(directoryName, { create: true });
   const file = await dir.getFileHandle(normalizeOpfsFileName(name), { create: true });
-  return file.createSyncAccessHandle();
+
+  // When a runaway Worker holding an OPFS SyncAccessHandle was just terminated,
+  // the browser releases the previous OS lock asynchronously over a few ms.
+  const retryDelaysMs = [10, 20, 40, 60, 100];
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await file.createSyncAccessHandle();
+    } catch (err) {
+      const nameProp = (err as { name?: string } | null)?.name ?? '';
+      const retryable =
+        nameProp === 'NoModificationAllowedError' || nameProp === 'InvalidStateError';
+      if (!retryable || attempt >= retryDelaysMs.length) {
+        throw err;
+      }
+      await new Promise((r) => setTimeout(r, retryDelaysMs[attempt]));
+    }
+  }
 }
 
 /** Delete a database's file.  Fails silently when there is nothing to delete. */

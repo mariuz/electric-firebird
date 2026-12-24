@@ -13,6 +13,7 @@ import type { EnginePipelineStepResponse } from '../pipeline';
 /** Operations the Worker understands.  One per EngineTransport method. */
 export type EngineOp =
   | 'init'
+  | 'bindCancelBuffer'
   | 'loadIcuLocaleData'
   | 'createDatabase'
   | 'attachDatabase'

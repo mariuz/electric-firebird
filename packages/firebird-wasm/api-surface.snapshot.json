@@ -4,7 +4,7 @@
     ".": {
       "importPath": "firebird-wasm",
       "tier": "stable",
-      "exportCount": 1713,
+      "exportCount": 1718,
       "exports": {
         "adcDistance": {
           "kind": "function",
@@ -1079,6 +1079,10 @@
             "offsets",
             "validity"
           ]
+        },
+        "CANCEL_CHANNEL_BYTES": {
+          "kind": "variable",
+          "signature": "16"
         },
         "canonicalAuditJson": {
           "kind": "function",
@@ -2708,6 +2712,10 @@
         "createWebSocketReplicationPeer": {
           "kind": "function",
           "signature": "(options: WebSocketReplicationPeerOptions) => WebSocketReplicationPeer"
+        },
+        "createWorkerCancelError": {
+          "kind": "function",
+          "signature": "(message?: string) => Error"
         },
         "createWorkloadAdvisor": {
           "kind": "function",
@@ -4608,6 +4616,7 @@
             "engine",
             "ensureReady",
             "ephemeral",
+            "ephemeralCheckpoint",
             "exec",
             "execBatch",
             "execWireBatch",
@@ -4649,6 +4658,7 @@
             "persistScheduler",
             "pipeline",
             "prepare",
+            "prepareCancellable",
             "preparePipeline",
             "preparedStatements",
             "profiler",
@@ -4658,12 +4668,14 @@
             "queryColumnar",
             "queryColumnarStream",
             "queryStream",
+            "recoverAfterRespawn",
             "registerFunction",
             "registerProcedure",
             "registerVirtualTable",
             "releaseLock",
             "reopenAfterEngineChange",
             "resetMonitorStats",
+            "respawnRecoveryPending",
             "restoreSnapshot",
             "serialize",
             "setReplicaMode",
@@ -6354,6 +6366,10 @@
         "isBlobWritableStream": {
           "kind": "function",
           "signature": "(value: unknown) => value is BlobWritableStream"
+        },
+        "isCancellableExecutionOp": {
+          "kind": "function",
+          "signature": "(op: EngineOp) => boolean"
         },
         "isColumnValueValid": {
           "kind": "function",
@@ -8469,6 +8485,15 @@
           "members": [
             "quantifier",
             "symbol"
+          ]
+        },
+        "PendingCancelSignal": {
+          "kind": "interface",
+          "members": [
+            "cancelled",
+            "dbHandle",
+            "option",
+            "seq"
           ]
         },
         "PendingOptimisticMutation": {
@@ -11256,6 +11281,19 @@
             "minKey"
           ]
         },
+        "SharedCancelChannel": {
+          "kind": "class",
+          "members": [
+            "acknowledgedSeq",
+            "buffer",
+            "clearPending",
+            "consumePending",
+            "currentSeq",
+            "hasPending",
+            "requestCancel",
+            "view"
+          ]
+        },
         "signAwsSigV4Headers": {
           "kind": "function",
           "signature": "(options: SignAwsSigV4Options) => Promise<Record<string, string>>"
@@ -13389,7 +13427,7 @@
     "./browser": {
       "importPath": "firebird-wasm/browser",
       "tier": "stable",
-      "exportCount": 1756,
+      "exportCount": 1761,
       "exports": {
         "acquireDatabaseLock": {
           "kind": "function",
@@ -14530,6 +14568,10 @@
             "offsets",
             "validity"
           ]
+        },
+        "CANCEL_CHANNEL_BYTES": {
+          "kind": "variable",
+          "signature": "16"
         },
         "canonicalAuditJson": {
           "kind": "function",
@@ -16126,6 +16168,10 @@
         "createWebSocketReplicationPeer": {
           "kind": "function",
           "signature": "(options: WebSocketReplicationPeerOptions) => WebSocketReplicationPeer"
+        },
+        "createWorkerCancelError": {
+          "kind": "function",
+          "signature": "(message?: string) => Error"
         },
         "createWorkloadAdvisor": {
           "kind": "function",
@@ -18266,6 +18312,7 @@
             "engine",
             "ensureReady",
             "ephemeral",
+            "ephemeralCheckpoint",
             "exec",
             "execBatch",
             "execWireBatch",
@@ -18307,6 +18354,7 @@
             "persistScheduler",
             "pipeline",
             "prepare",
+            "prepareCancellable",
             "preparePipeline",
             "preparedStatements",
             "profiler",
@@ -18316,12 +18364,14 @@
             "queryColumnar",
             "queryColumnarStream",
             "queryStream",
+            "recoverAfterRespawn",
             "registerFunction",
             "registerProcedure",
             "registerVirtualTable",
             "releaseLock",
             "reopenAfterEngineChange",
             "resetMonitorStats",
+            "respawnRecoveryPending",
             "restoreSnapshot",
             "serialize",
             "setReplicaMode",
@@ -19945,6 +19995,10 @@
         "isBlobWritableStream": {
           "kind": "function",
           "signature": "(value: unknown) => value is BlobWritableStream"
+        },
+        "isCancellableExecutionOp": {
+          "kind": "function",
+          "signature": "(op: EngineOp) => boolean"
         },
         "isColumnValueValid": {
           "kind": "function",
@@ -22099,6 +22153,15 @@
           "members": [
             "quantifier",
             "symbol"
+          ]
+        },
+        "PendingCancelSignal": {
+          "kind": "interface",
+          "members": [
+            "cancelled",
+            "dbHandle",
+            "option",
+            "seq"
           ]
         },
         "PendingOptimisticMutation": {
@@ -24899,6 +24962,19 @@
             "minKey"
           ]
         },
+        "SharedCancelChannel": {
+          "kind": "class",
+          "members": [
+            "acknowledgedSeq",
+            "buffer",
+            "clearPending",
+            "consumePending",
+            "currentSeq",
+            "hasPending",
+            "requestCancel",
+            "view"
+          ]
+        },
         "SharedEngineTransport": {
           "kind": "class",
           "members": [
@@ -26831,6 +26907,7 @@
           "kind": "class",
           "members": [
             "attachDatabase",
+            "bindCancelChannel",
             "blobClose",
             "blobCreate",
             "blobGetSegment",
@@ -26839,6 +26916,7 @@
             "blobPutSegment",
             "call",
             "callWithTransfer",
+            "cancelChannel",
             "cancelOperation",
             "commit",
             "createDatabase",
@@ -26851,6 +26929,7 @@
             "describe",
             "detachDatabase",
             "dispose",
+            "disposed",
             "eventsCancel",
             "eventsPoll",
             "eventsSubscribe",
@@ -26863,6 +26942,9 @@
             "fail",
             "failure",
             "fileSize",
+            "getCancelChannel",
+            "hasInFlightExecutionOp",
+            "hasSharedCancelChannel",
             "init",
             "loadIcuLocaleData",
             "mkdir",
@@ -26871,6 +26953,7 @@
             "normalizeBinaryPayload",
             "onError",
             "onMessage",
+            "onWorkerRespawned",
             "packParamsForTransfer",
             "packRowsForTransfer",
             "pending",
@@ -26883,6 +26966,9 @@
             "readFile",
             "readFileChunk",
             "replicateChangelog",
+            "respawnCount",
+            "respawnWorkerForCancellation",
+            "respawns",
             "rollback",
             "setReplicaMode",
             "setSharedReads",
@@ -26890,10 +26976,12 @@
             "startTransaction",
             "stmtClose",
             "stmtSetTimeout",
+            "supportsRespawn",
             "sweep",
             "timeoutMs",
             "unlink",
             "worker",
+            "workerFactory",
             "writeFile",
             "writeFileChunk"
           ]
@@ -26901,7 +26989,9 @@
         "WorkerTransportOptions": {
           "kind": "interface",
           "members": [
-            "timeoutMs"
+            "onWorkerRespawned",
+            "timeoutMs",
+            "useSharedCancelChannel"
           ]
         },
         "WorkflowExecutionResult": {

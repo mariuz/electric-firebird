@@ -460,6 +460,13 @@ test.describe('Demo site', () => {
     expect(diffMap['FBDF binary page diff']).toMatch(/^\d+ bytes$/);
     expect(diffMap['restored to pre-burst snapshot']).toBe('clean');
 
+    await runExample(page, 'mt-preempt');
+    const preemptTable = await readTable(page);
+    const preemptMap = Object.fromEntries(preemptTable.rows.map((r) => [r[0], r[1]]));
+    expect(preemptMap['timeoutMs armed']).toBe('60 ms');
+    expect(preemptMap['cancelled with']).toContain('TimeoutError');
+    expect(preemptMap['committed row after respawn']).toBe('committed-before-timeout');
+
     // Navigating back to root ./ must remain NOT cross-origin isolated because
     // coi-sw.js is strictly scoped to /multithreaded/.
     await openDemo(page);

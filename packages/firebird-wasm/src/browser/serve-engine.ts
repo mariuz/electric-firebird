@@ -23,6 +23,11 @@ import {
   type EnginePipelineWireOptions,
 } from '../pipeline';
 import type { EngineRequest, EngineResponse } from './worker-protocol';
+import {
+  SharedCancelChannel,
+  createWorkerCancelError,
+  isCancellableExecutionOp,
+} from './cancel-channel';
 
 /**
  * The part of a Worker's global scope this file uses.
@@ -119,6 +124,19 @@ export function serveEngine(
     );
   }
   const sentShapes = new Set<number>();
+  let cancelChannel: SharedCancelChannel | null = null;
+
+  const checkOutOfBandCancel = async (targetDbHandle = 0): Promise<void> => {
+    if (!cancelChannel) return;
+    const pending = cancelChannel.consumePending(targetDbHandle);
+    if (!pending.cancelled) return;
+    if (typeof transport.cancelOperation === 'function') {
+      await transport
+        .cancelOperation(pending.dbHandle || targetDbHandle || 0, pending.option)
+        .catch(() => undefined);
+    }
+    throw createWorkerCancelError('Operation cancelled via SharedCancelChannel');
+  };
   const prepareBinaryPayload = (
     payload: BinaryResultPayload,
   ): BinaryResultPayload => {
@@ -164,6 +182,39 @@ export function serveEngine(
 
     void (async () => {
       try {
+        if (op === 'init') {
+          const maybeCancelBuf = args[0];
+          if (
+            typeof SharedArrayBuffer === 'function' &&
+            maybeCancelBuf instanceof SharedArrayBuffer
+          ) {
+            cancelChannel = new SharedCancelChannel(maybeCancelBuf);
+          }
+          await transport.init();
+          reply({ id, ok: true, result: null });
+          return;
+        }
+
+        if (op === 'bindCancelBuffer') {
+          const buf = args[0];
+          cancelChannel =
+            typeof SharedArrayBuffer === 'function' && buf instanceof SharedArrayBuffer
+              ? new SharedCancelChannel(buf)
+              : null;
+          reply({ id, ok: true, result: cancelChannel !== null });
+          return;
+        }
+
+        if (isCancellableExecutionOp(op)) {
+          const candidateDb =
+            op === 'cursorFetch' || op === 'cursorFetchBinary'
+              ? 0
+              : typeof args[0] === 'number'
+                ? args[0]
+                : 0;
+          await checkOutOfBandCancel(candidateDb);
+        }
+
         if (op === 'pipeline') {
           const dbHandle = args[0] as number;
           const txHandle = args[1] as number;
@@ -200,6 +251,7 @@ export function serveEngine(
             rawOut = new Array(steps.length);
             try {
               for (let i = 0; i < steps.length; i++) {
+                await checkOutOfBandCancel(dbHandle);
                 const s = steps[i]!;
                 if (s.op === 'execute') {
                   rawOut[i] = {

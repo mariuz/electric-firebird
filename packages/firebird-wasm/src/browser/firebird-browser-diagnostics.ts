@@ -337,6 +337,7 @@ export async function runBrowserExecScript(
     liveBridge: CrossTabLiveBridge;
     liveTriggerPromises: Map<string, Promise<string>>;
     captureIo: () => Promise<PageIoCounters | null>;
+    prepareCancellable?: (options?: StatementExecutionOptions) => Promise<void>;
     applyOneShotTimeout: (timeoutMs?: number) => Promise<void>;
     cancelOperation: () => Promise<void>;
     serialize: (params: QueryParams) => QueryParams;
@@ -353,6 +354,9 @@ export async function runBrowserExecScript(
   validateTimeoutMs(options.timeoutMs);
 
   await host.ensureReady();
+  if (options.timeoutMs !== undefined || options.signal !== undefined) {
+    await host.prepareCancellable?.(options);
+  }
 
   const script = toStatement(sql, params);
   const statements = splitStatements(script.sql);

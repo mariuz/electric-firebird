@@ -7,91 +7,47 @@ import type { EngineHandle, EngineTransport } from './engine-transport';
 import { WorkerTransport } from './worker-transport';
 import { CrossTabLiveBridge } from './live-tables';
 import {
-  type DatabaseSnapshot,
-  type DatabaseSnapshotInfo,
-  type SnapshotOptions,
-  type PageDiffOptions,
-  type ApplyPageDiffOptions,
+  type DatabaseSnapshot, type DatabaseSnapshotInfo, type SnapshotOptions,
+  type PageDiffOptions, type ApplyPageDiffOptions,
 } from './snapshots';
 import { buildCopyToStream } from './copy-stream';
 import { applySerializers } from './value-types';
 import { SharedEngineTransport } from './shared-transport';
 import type { DatabaseLock } from './db-lock';
-import { toStatement, resolveQueryCall, resolveBatchSize } from '../sql-tag';
-import type { SqlFragment } from '../sql-tag';
+import { toStatement, resolveQueryCall, resolveBatchSize, type SqlFragment } from '../sql-tag';
 import {
-  assertNotAborted,
-  DatabaseCoreSubsystems,
-  type FirebirdDatabase,
-  type UnifiedExecuteResult,
-  validateTimeoutMs,
+  assertNotAborted, DatabaseCoreSubsystems, type FirebirdDatabase,
+  type UnifiedExecuteResult, validateTimeoutMs,
 } from '../database-core';
 import type { ReplicableDatabase } from '../replication/types';
 import type { WebSocketLike } from '../replication/transports';
 import type { RtcDataChannelLike } from '../replication/webrtc-resilient';
-import type {
-  SyncHandle,
-  SyncWithOptions,
-} from '../replication/presets';
+import type { SyncHandle, SyncWithOptions } from '../replication/presets';
 import type { ColumnarQueryResult } from '../columnar';
 import type { TypedSqlFragment } from '../schema-validation';
 import {
-  createBrowserPreparedPipeline,
-  executeBrowserPipeline,
-  type BrowserPipelineDriverHost,
-  type PipelineOperation,
-  type PipelineOptions,
-  type PipelineResults,
-  type PreparedPipeline,
-  type PreparedPipelineStepTemplate,
+  createBrowserPreparedPipeline, executeBrowserPipeline, type BrowserPipelineDriverHost,
+  type PipelineOperation, type PipelineOptions, type PipelineResults,
+  type PreparedPipeline, type PreparedPipelineStepTemplate,
 } from '../pipeline';
 import {
-  createArrowIpcReadableStream,
-  resolveColumnarStreamArgs,
-  type ArrowStreamOptions,
-  type ColumnarStreamOptions,
+  createArrowIpcReadableStream, resolveColumnarStreamArgs,
+  type ArrowStreamOptions, type ColumnarStreamOptions,
 } from '../columnar-stream';
-import {
-  createTableRepository,
-  type TableOptions,
-  type TableRepository,
-} from '../table-api';
-import type {
-  ArrowIngestResult,
-  ArrowIngestSource,
-  LoadArrowIpcOptions,
-} from '../arrow-ingest';
-import type {
-  VirtualTableHandle,
-  VirtualTableOptions,
-  VirtualTableProvider,
-} from '../virtual-table';
-import type {
-  MaterializedViewHandle,
-  MaterializedViewInfo,
-  MaterializedViewOptions,
-} from '../materialized-view';
+import { createTableRepository, type TableOptions, type TableRepository } from '../table-api';
+import type { ArrowIngestResult, ArrowIngestSource, LoadArrowIpcOptions } from '../arrow-ingest';
+import type { VirtualTableHandle, VirtualTableOptions, VirtualTableProvider } from '../virtual-table';
+import type { MaterializedViewHandle, MaterializedViewInfo, MaterializedViewOptions } from '../materialized-view';
 import { decodeWireParamRows } from './wire-params';
 import {
-  type IncrementalLiveSnapshot,
-  type LiveColumnarOptions,
-  type LiveColumnarQuery,
-  type LiveIncrementalOptions,
-  type LiveIncrementalQuery,
+  type IncrementalLiveSnapshot, type LiveColumnarOptions, type LiveColumnarQuery,
+  type LiveIncrementalOptions, type LiveIncrementalQuery,
 } from '../live-incremental';
+import { executeArrowFromColumnar, resolveColumnarQueryCall, type QueryArrowOptions } from '../shared-driver-ops';
 import {
-  executeArrowFromColumnar,
-  resolveColumnarQueryCall,
-  type QueryArrowOptions,
-} from '../shared-driver-ops';
-import {
-  BrowserPersistScheduler,
-  closeBrowserDatabaseFull,
-  createBrowserEngineTransport,
-  executeBrowserQuery,
-  initializeBrowserDatabase,
-  registerBrowserFunction,
-  registerBrowserProcedure,
+  BrowserPersistScheduler, closeBrowserDatabaseFull, createBrowserEngineTransport,
+  executeBrowserQuery, initializeBrowserDatabase, prepareCancellableBrowserCall,
+  recoverBrowserAfterWorkerRespawn, registerBrowserFunction, registerBrowserProcedure,
   reopenBrowserDatabaseAfterEngineChange,
 } from './firebird-browser-lifecycle';
 import type {
@@ -178,6 +134,8 @@ export class FirebirdBrowser implements FirebirdDatabase {
   private dbHandle: EngineHandle = 0;
   private closed = false;
   private initPromise: Promise<void> | null = null;
+  private respawnRecoveryPending = false;
+  private ephemeralCheckpoint: Uint8Array | null = null;
 
   private readonly onPersistError: (error: Error) => void;
   private readonly persistScheduler: BrowserPersistScheduler;
@@ -252,6 +210,13 @@ export class FirebirdBrowser implements FirebirdDatabase {
         options: this.options,
         onServedMutation: () => this.markDirty(),
         onEngineReplaced: () => this.reopenAfterEngineChange(),
+        onWorkerRespawned: () => {
+          this.dbHandle = 0;
+          this.preparedStatements.clear();
+          this.columnarShapeCache.clear();
+          this.initPromise = null;
+          this.respawnRecoveryPending = true;
+        },
       });
       this.engine = built.engine;
       this.shared = built.shared;
@@ -289,10 +254,17 @@ export class FirebirdBrowser implements FirebirdDatabase {
    * `IAttachment::cancelOperation(status, fb_cancel_raise)`.
    */
   async cancelOperation(): Promise<void> {
-    await this.ensureReady();
     if (typeof this.engine.cancelOperation === 'function') {
       await this.engine.cancelOperation(this.dbHandle);
     }
+  }
+
+  private prepareCancellable(): Promise<void> {
+    return prepareCancellableBrowserCall({
+      engine: this.engine, mayPersist: this.mayPersist, ephemeral: this.ephemeral,
+      dbPath: this.dbPath, persist: () => this.persist(),
+      setEphemeralCheckpoint: (b) => { this.ephemeralCheckpoint = b; },
+    });
   }
 
   private async applyOneShotTimeout(timeoutMs?: number): Promise<void> {
@@ -320,6 +292,7 @@ export class FirebirdBrowser implements FirebirdDatabase {
         liveBridge: this.liveBridge,
         liveTriggerPromises: this.liveTriggerPromises,
         captureIo: () => this.captureIoIfListening(),
+        prepareCancellable: () => this.prepareCancellable(),
         applyOneShotTimeout: (t) => this.applyOneShotTimeout(t),
         cancelOperation: () => this.cancelOperation(),
         serialize: (p) => this.serialize(p),
@@ -511,6 +484,7 @@ export class FirebirdBrowser implements FirebirdDatabase {
         createUdrExecutor: (tx) => this.createUdrExecutor(tx),
         profiler: this.profiler,
         captureIo: () => this.captureIoIfListening(),
+        prepareCancellable: () => this.prepareCancellable(),
         applyOneShotTimeout: (t) => this.applyOneShotTimeout(t),
         cancelOperation: () => this.cancelOperation(),
         serialize: (p) => this.serialize(p),
@@ -929,8 +903,22 @@ export class FirebirdBrowser implements FirebirdDatabase {
   private async ensureReady(): Promise<void> {
     if (this.dbHandle) return;
     if (this.closed) throw new Error('FirebirdBrowser instance has been closed');
-    if (!this.initPromise) this.initPromise = this.init();
+    if (!this.initPromise) {
+      this.initPromise = this.respawnRecoveryPending ? this.recoverAfterRespawn() : this.init();
+    }
     await this.initPromise;
+  }
+
+  private async recoverAfterRespawn(): Promise<void> {
+    this.respawnRecoveryPending = false;
+    return recoverBrowserAfterWorkerRespawn({
+      isClosed: () => this.closed, opfs: this.opfs, ephemeral: this.ephemeral,
+      fileName: this.fileName, options: this.options, engine: this.engine,
+      getDbPath: () => this.dbPath, mayPersist: this.mayPersist,
+      exportStored: () => this.vfs.exportDatabase(), ephemeralCheckpoint: this.ephemeralCheckpoint,
+      setOpfsPath: (p) => { this.opfsPath = p; }, setDbHandle: (h) => { this.dbHandle = h; },
+      applyIcuLocaleData: (d) => this.applyIcuLocaleData(d),
+    });
   }
 
   private async init(): Promise<void> {

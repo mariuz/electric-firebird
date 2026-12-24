@@ -43,6 +43,11 @@ import type {
   EnginePipelineWireOptions,
 } from '../pipeline';
 import type { EngineOp, EngineRequest, EngineResponse } from './worker-protocol';
+import {
+  SharedCancelChannel,
+  createWorkerCancelError,
+  isCancellableExecutionOp,
+} from './cancel-channel';
 
 /** Options accepted by {@link WorkerTransport}. */
 export interface WorkerTransportOptions {
@@ -56,11 +61,23 @@ export interface WorkerTransportOptions {
    * @default 120000
    */
   timeoutMs?: number;
+  /**
+   * Enable the 16-byte `SharedArrayBuffer` (`Atomics`) out-of-band cancellation
+   * channel when `SharedArrayBuffer` is available (`M42`).
+   * @default true
+   */
+  useSharedCancelChannel?: boolean;
+  /**
+   * Invoked synchronously whenever a wedged Worker is preemptively terminated
+   * and replaced using the `() => Worker` factory during `cancelOperation()`.
+   */
+  onWorkerRespawned?: () => void;
 }
 
 const DEFAULT_TIMEOUT_MS = 120_000;
 
 interface Pending {
+  op: EngineOp;
   resolve: (value: never) => void;
   reject: (reason: Error) => void;
   timer: ReturnType<typeof setTimeout>;
@@ -69,26 +86,66 @@ interface Pending {
 /**
  * Forwards {@link EngineTransport} calls to a Worker over `postMessage`.
  *
+ * When constructed with a Worker factory (`() => new Worker(...)`), calling
+ * `cancelOperation()` while an execution op is wedged inside synchronous WASM
+ * preemptively terminates the blocked Worker and spawns a fresh replacement.
+ *
  * @example
  * ```ts
- * const worker = new Worker('/firebird-engine-worker.js');
- * const db = new FirebirdBrowser('mydb', { worker });
+ * const db = new FirebirdBrowser('mydb', {
+ *   worker: () => new Worker('/firebird-engine-worker.js'),
+ * });
  * ```
  */
 export class WorkerTransport implements EngineTransport {
-  private readonly worker: Worker;
+  private worker: Worker;
+  private readonly workerFactory: (() => Worker) | null;
   private readonly timeoutMs: number;
+  private readonly onWorkerRespawned?: () => void;
+  private readonly cancelChannel: SharedCancelChannel | null;
   private readonly pending = new Map<number, Pending>();
   private readonly shapes = new Map<number, readonly FieldInfo[]>();
   private nextId = 1;
   private failure: Error | null = null;
+  private disposed = false;
+  private respawns = 0;
 
-  constructor(worker: Worker, options: WorkerTransportOptions = {}) {
-    this.worker = worker;
+  constructor(
+    workerOrFactory: Worker | (() => Worker),
+    options: WorkerTransportOptions = {},
+  ) {
+    this.workerFactory =
+      typeof workerOrFactory === 'function' ? workerOrFactory : null;
+    this.worker = this.workerFactory ? this.workerFactory() : (workerOrFactory as Worker);
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    this.onWorkerRespawned = options.onWorkerRespawned;
+    this.cancelChannel =
+      options.useSharedCancelChannel === false
+        ? null
+        : SharedCancelChannel.createIfSupported();
 
     this.worker.addEventListener('message', this.onMessage);
     this.worker.addEventListener('error', this.onError);
+  }
+
+  /** `true` when constructed with a `() => Worker` factory that enables preemptive termination & respawn (`M42`). */
+  get supportsRespawn(): boolean {
+    return this.workerFactory !== null;
+  }
+
+  /** `true` when an out-of-band `SharedArrayBuffer` (`Atomics`) cancel channel is active (`M42`). */
+  get hasSharedCancelChannel(): boolean {
+    return this.cancelChannel !== null;
+  }
+
+  /** Number of times this transport preemptively terminated and respawned its engine Worker (`M42`). */
+  get respawnCount(): number {
+    return this.respawns;
+  }
+
+  /** Underlying `SharedCancelChannel` (or `null` when `SharedArrayBuffer` is unavailable). */
+  getCancelChannel(): SharedCancelChannel | null {
+    return this.cancelChannel;
   }
 
   private readonly onMessage = (event: MessageEvent<EngineResponse>): void => {
@@ -151,6 +208,7 @@ export class WorkerTransport implements EngineTransport {
       }, this.timeoutMs);
 
       this.pending.set(id, {
+        op,
         resolve: resolve as (value: never) => void,
         reject,
         timer,
@@ -165,7 +223,18 @@ export class WorkerTransport implements EngineTransport {
   }
 
   init(): Promise<void> {
+    if (this.cancelChannel) {
+      this.cancelChannel.clearPending();
+      return this.call<void>('init', this.cancelChannel.buffer);
+    }
     return this.call<void>('init');
+  }
+
+  /** Explicitly bind (or re-bind) the `SharedCancelChannel` buffer on the Worker (`M42`). */
+  bindCancelChannel(): Promise<boolean> {
+    if (!this.cancelChannel) return Promise.resolve(false);
+    this.cancelChannel.clearPending();
+    return this.call<boolean>('bindCancelBuffer', this.cancelChannel.buffer);
   }
 
   createDatabase(path: string): Promise<EngineHandle> {
@@ -481,8 +550,48 @@ export class WorkerTransport implements EngineTransport {
     return this.call<void>('stmtSetTimeout', stmtHandle, timeoutMs);
   }
 
-  cancelOperation(dbHandle: EngineHandle, option = 3): Promise<void> {
-    return this.call<void>('cancelOperation', dbHandle, option);
+  private hasInFlightExecutionOp(): boolean {
+    for (const entry of this.pending.values()) {
+      if (isCancellableExecutionOp(entry.op)) return true;
+    }
+    return false;
+  }
+
+  private respawnWorkerForCancellation(): void {
+    if (!this.workerFactory || this.disposed) return;
+
+    const oldWorker = this.worker;
+    oldWorker.removeEventListener('message', this.onMessage);
+    oldWorker.removeEventListener('error', this.onError);
+
+    const abortErr = createWorkerCancelError(
+      'Operation cancelled (preemptively terminated engine Worker)',
+    );
+    for (const [, entry] of this.pending) {
+      clearTimeout(entry.timer);
+      entry.reject(abortErr);
+    }
+    this.pending.clear();
+    this.shapes.clear();
+    this.failure = null;
+    this.cancelChannel?.clearPending();
+
+    oldWorker.terminate();
+
+    this.worker = this.workerFactory();
+    this.worker.addEventListener('message', this.onMessage);
+    this.worker.addEventListener('error', this.onError);
+    this.respawns += 1;
+    this.onWorkerRespawned?.();
+  }
+
+  async cancelOperation(dbHandle: EngineHandle, option = 3): Promise<void> {
+    this.cancelChannel?.requestCancel(dbHandle, option);
+    if (this.workerFactory && this.hasInFlightExecutionOp()) {
+      this.respawnWorkerForCancellation();
+      return;
+    }
+    await this.call<void>('cancelOperation', dbHandle, option);
   }
 
   executeStmt(
@@ -751,6 +860,7 @@ export class WorkerTransport implements EngineTransport {
   }
 
   async dispose(): Promise<void> {
+    this.disposed = true;
     this.worker.removeEventListener('message', this.onMessage);
     this.worker.removeEventListener('error', this.onError);
     this.fail(new Error('engine worker disposed'));

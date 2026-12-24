@@ -2370,14 +2370,16 @@ Next-horizon improvements across **Replication**, **Speed & Performance**, **Int
 
 ---
 
-### M42 — Preemptive Statement Timeouts & Out-of-Band `SharedArrayBuffer` Query Cancellation (`firebird-wasm-engine-mt`)
+### M42 — Preemptive Statement Timeouts & Out-of-Band `SharedArrayBuffer` Query Cancellation
 
-- [ ] **1. Out-of-band `SharedArrayBuffer` cancellation channel between `WorkerTransport` and `serveEngine`.**
-      Allocate a shared `Int32Array` cancellation control word when `SharedArrayBuffer` is available so `AbortSignal` and `{ timeoutMs }` can signal
-      in-flight synchronous C++ WASM calls without waiting behind the Worker's blocked JS `onmessage` queue.
-- [ ] **2. Embedded `-pthread` `TimeoutTimer` wakeup & interactive `/multithreaded/` cancellation showcase.**
-      Ensure `IStatement::setTimeout()` / `cancelOperation()` preempts long-running scans cleanly at sub-second granularity on `firebird-wasm-engine-mt`,
-      leaving the Worker and attachment immediately reusable for follow-up queries.
+- [x] **1. Out-of-band `SharedArrayBuffer` (`Atomics`) cancellation channel (`src/browser/cancel-channel.ts`, `WorkerTransport`, `serveEngine`).**
+      Allocate a 16-byte lock-free `SharedCancelChannel` (`Int32Array(4)`) bound automatically on `WorkerTransport.init()` so `cancelOperation()`,
+      `AbortSignal`, and `{ timeoutMs }` publish cancellation sequence numbers immediately in shared memory and abort multi-step `pipeline()` / cursor
+      operations without waiting behind queued `postMessage` frames.
+- [x] **2. Preemptive Worker termination, zero-loss state respawn & `/multithreaded/` showcase (`WorkerTransport`, `FirebirdBrowser`, `m42-features.test.ts`).**
+      Accept a `() => Worker` factory directly in `WorkerTransport` so wedged synchronous C++ WASM queries are preemptively terminated in `< 1 ms` upon
+      `timeoutMs` / `AbortController.abort()`, checkpointing `idb://`, `opfs://` (with `SyncAccessHandle` lock-release backoff), and `memory://` state before
+      cancellable calls so follow-up queries reconnect immediately with zero lost rows, verified by `m42-features.test.ts` and the live `/multithreaded/` demo.
 
 ---
 

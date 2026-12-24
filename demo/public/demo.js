@@ -88,6 +88,38 @@ db.deleteSnapshot(snapBefore.id);
 db.deleteSnapshot(snapAfter.id);
 report('restored to pre-burst snapshot', 'clean');`,
   },
+  {
+    id: 'mt-preempt',
+    title: 'Preemptive query cancellation',
+    blurb: 'Abort a 4-billion-row join in 60 ms & respawn cleanly.',
+    mode: 'js',
+    sql: `// Passing a Worker factory + SharedCancelChannel (SharedArrayBuffer Atomics)
+// lets timeoutMs / AbortSignal preemptively terminate a runaway Worker in ~60 ms
+// and seamlessly restore committed state on the very next query.
+await db.exec('RECREATE TABLE mt_guard (id INTEGER NOT NULL PRIMARY KEY, tag VARCHAR(32))');
+await db.exec("INSERT INTO mt_guard VALUES (1, 'committed-before-timeout')");
+
+const started = performance.now();
+let abortedWith = 'completed unexpectedly';
+
+try {
+  await db.query(
+    'SELECT COUNT(*) AS n FROM RDB$TYPES a, RDB$TYPES b, RDB$TYPES c, RDB$TYPES d',
+    [],
+    { timeoutMs: 60 },
+  );
+} catch (err) {
+  abortedWith = (err && err.name ? err.name + ': ' : '') + (err && err.message ? err.message : String(err));
+}
+
+report('timeoutMs armed', '60 ms');
+report('preempted after', Math.round(performance.now() - started) + ' ms');
+report('cancelled with', abortedWith);
+
+const survived = await db.query('SELECT tag FROM mt_guard WHERE id = 1');
+report('committed row after respawn', survived.rows[0].TAG);
+await db.exec('DROP TABLE mt_guard');`,
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -502,7 +534,7 @@ async function boot() {
   setStatus('booting', 'Loading the engine…');
 
   try {
-    const worker = new Worker(new URL('./firebird-engine-worker.js', document.baseURI));
+    const worker = () => new Worker(new URL('./firebird-engine-worker.js', document.baseURI));
     db = new FirebirdBrowser(DB_NAME, { worker });
 
     // Opening is lazy, so this is the first call that actually starts the

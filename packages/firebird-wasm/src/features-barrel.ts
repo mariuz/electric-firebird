@@ -77,6 +77,13 @@ export * from './vector/rabitq-graphrag';
 export * from './pg-graphql';
 export * from './replicache';
 export {
+  CANCEL_CHANNEL_BYTES,
+  SharedCancelChannel,
+  createWorkerCancelError,
+  isCancellableExecutionOp,
+  type PendingCancelSignal,
+} from './browser/cancel-channel';
+export {
   parseFirebirdGuidBytes,
   formatFirebirdGuidBytes,
   generateFirebirdGuidBytes,
