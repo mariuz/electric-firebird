@@ -1,10 +1,10 @@
 # Firebird runs in the browser, Web Workers, and Node.js
 
-**electric-firebird (`firebird-wasm`) 1.0.3**
+**electric-firebird (`firebird-wasm`) 1.1.0**
 
 The [Firebird](https://firebirdsql.org) relational SQL engine compiled to WebAssembly — running inside browsers, Web Workers, Edge runtimes, and Node.js with zero native build steps. Real transactions, PSQL stored procedures & triggers, lossless `NUMERIC(38,10)` / `DECFLOAT` / `INT128` decimals, local-first sync, columnar Arrow & Parquet analytics, hybrid vector search, and a PostgreSQL `pgwire` v3 server.
 
-### → **[Try the SQL Console](https://mariuz.github.io/electric-firebird/)** · **[Try the Replication Simulator](https://mariuz.github.io/electric-firebird/replication.html)** · **[Browse the API Reference](https://mariuz.github.io/electric-firebird/api/)**
+### → **[Try the SQL Console](https://mariuz.github.io/electric-firebird/)** · **[Try the Multi-Threaded Console](https://mariuz.github.io/electric-firebird/multithreaded/)** · **[Try the Replication Simulator](https://mariuz.github.io/electric-firebird/replication.html)** · **[Browse the API Reference](https://mariuz.github.io/electric-firebird/api/)**
 
 Everything in the playground runs locally in your browser via WebAssembly; nothing you type is uploaded anywhere.
 
@@ -19,7 +19,9 @@ Everything in the playground runs locally in your browser via WebAssembly; nothi
 - **One `openDatabase(uri)` API across storage & encryption:** Open `'memory://app'`, `'idb://app'` (changed-page IndexedDB), `'opfs://app'` (direct Worker OPFS block I/O), or native `.fdb` / `firebird://` connections, with WebCrypto AES-256-GCM encryption at rest, multi-tab sharing (`multiTab: 'shared'`), instant snapshots, and 3-way database branching.
 - **Local-first sync & replication:** One-liner `syncDatabases()` (logical triggers or native `"FBCHANGELOG\0"` engine replication), ElectricSQL `/v1/shape` client & server, Zero-style query sync + per-column `HLC` CRDTs, PowerSync Merkle buckets, S3/R2 WAL point-in-time recovery, TanStack DB, RxDB, and Replicache.
 - **Columnar analytics, Vector AI & Postgres `pgwire`:** Zero-copy `db.queryColumnar()`, Apache Arrow IPC V5, zero-dependency Apache Parquet `PAR1`, Iceberg v2 & Delta Lake, persistent `HNSW` / `DiskANN` / `32x` `RaBitQ` vector search + Okapi BM25 `hybridSearch`, zero-config `pg_graphql`, and a PostgreSQL v3 `pgwire` server (`psql` / DBeaver compatible).
-- **Locked 1.0 Stability Contract:** All 29 export subpaths carry explicit **Stable** / **Beta** / **Experimental** tiers enforced in CI against a 4,192-symbol `.d.ts` snapshot (`docs/api-stability.md`).
+- **Zero-copy Vite bundler plugin (`firebird-wasm/vite`):** Drop `firebirdWasm()` into `vite.config.ts` and `import 'virtual:firebird-wasm/worker'` in your Worker — automatic dev serving, production `.wasm` emission, `optimizeDeps` exclusion, and optional `COOP`/`COEP` headers with zero copy scripts.
+- **Fast template cloning & `< 1 ms` preemptive Worker timeouts:** `3x–7x` faster `.fdb` creation via cached ODS 13/14 templates with per-clone `DB_GUID` refresh, plus lock-free `SharedCancelChannel` (`SharedArrayBuffer` `Atomics`) and zero-loss preemptive `WorkerTransport` respawn.
+- **Locked 1.x Stability Contract:** All 30 export subpaths carry explicit **Stable** (15) / **Beta** (11) / **Experimental** (4) tiers enforced in CI against a 4,234-symbol `.d.ts` snapshot (`docs/api-stability.md`).
 
 ---
 

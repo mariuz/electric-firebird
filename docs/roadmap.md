@@ -5,7 +5,7 @@ electric-firebird's stated goal is "Firebird embedded in WASM, similar to
 that goal actually is, compares the API surface against PGlite feature by
 feature, and proposes a staged roadmap.
 
-Last reviewed: 2026-12-24 (`v1.0.3` published on npm).
+Last reviewed: 2026-12-25 (`v1.1.0` tagged & released).
 
 ---
 

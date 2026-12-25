@@ -5,6 +5,30 @@ All notable changes to `firebird-wasm`, `firebird-wasm-engine-st`, and
 [semantic versioning](https://semver.org/); stable subpath exports are locked by
 [`docs/api-stability.md`](./docs/api-stability.md).
 
+## 1.1.0 — 2026-12-25
+
+Consolidates milestones **M41–M43** plus the live `/multithreaded/` COOP/COEP SQL Console and Replication Simulator redesign.
+
+### Added
+
+- **Zero-Copy Vite Plugin & Virtual Worker Entry (`M43`, `firebird-wasm/vite`):**
+  - Added the new **Stable** subpath `firebird-wasm/vite` (`firebirdWasm()`, `VIRTUAL_WORKER_ID = 'virtual:firebird-wasm/worker'`, `resolveFirebirdEngineAssets()`, `buildVirtualWorkerSource()`), automatically resolving and serving `firebird-wasm-engine-st` and `firebird-wasm-engine-mt` `.js`/`.wasm` assets in `vite dev` & `vite preview`, emitting them cleanly in `vite build`, excluding `firebird-wasm*` from `optimizeDeps`, and optionally injecting `COOP`/`COEP` headers (`crossOriginIsolation: true | 'credentialless'`).
+  - Eliminated custom `copy-engine.mjs` scripts in Vite apps (`examples/vite`) and expanded the locked API surface snapshot to **30 subpaths** (**15 Stable**, **4,234 locked TypeScript symbols**).
+- **Out-of-Band `SharedCancelChannel` & Zero-Loss Preemptive Worker Respawn (`M42`):**
+  - Added `SharedCancelChannel` (16-byte lock-free `Int32Array(4)` over `SharedArrayBuffer` + `Atomics`) bound automatically during `WorkerTransport.init()` so `cancelOperation()`, `AbortSignal`, and `{ timeoutMs }` signal cancellation immediately without waiting behind queued `postMessage` frames.
+  - Upgraded `WorkerTransport` and `FirebirdBrowser` to accept `() => Worker` factories that preemptively terminate wedged synchronous WASM Workers in `< 1 ms` upon statement timeout or `AbortController.abort()` and transparently restore `idb://`, `opfs://` (with `SyncAccessHandle` lock-release backoff), and `memory://` state on the next query with zero lost committed rows.
+- **Fast ODS Template `.fdb` Database Cloning & `DB_GUID` Refresh (`M41`, `3x–7x` Faster Creation):**
+  - Added lazy detached `.fdb` template caching (`templateCache?: boolean`, default `true`) on `DirectTransport` and `FirebirdBrowser`, bypassing repeated catalog bootstrap on subsequent `createDatabase()` calls while patching each clone's 16-byte mixed-endian `Firebird::Guid` (`DB_GUID`) across both **ODS 13** (Firebird 5.0 LTS) and **ODS 14** (Firebird 6.0) headers so native `"FBCHANGELOG\0"` replication sees distinct database identities.
+  - Added `scripts/cleanup-npm-tags.mjs` to audit and clean up stale `next` dist-tags and superseded pre-releases across all three npm packages.
+- **Multi-Threaded GitHub Pages Console (`/multithreaded/`) & Replication Simulator Redesign:**
+  - Added a path-scoped COOP/COEP Service Worker (`coi-sw.js`) and `/multithreaded/` SQL Console on GitHub Pages so `SharedArrayBuffer`, `-pthread`, and preemptive statement timeouts run alongside the zero-header single-threaded root console.
+  - Redesigned `replication.html` with above-the-fold Primary/Replica comparison, live Convergence & Active Scenario banner, category filter tabs, live search, and 1-click log copy.
+
+### Fixed
+
+- **Duplicate `.wasm` Asset Emission in Monorepo Bundler Builds:** `dist/esm/wasm-loader.js` no longer triggers Vite 8 / Webpack 5 static `new URL(..., import.meta.url)` asset duplication when local `dist/wasm/` artifacts are present.
+- **GitHub Pages Deploy Workflow (`deploy-demo.yml`):** builds `packages/firebird-wasm` before `docs:api`, recursively copies sub-routes (`/api/`, `/multithreaded/`), and falls back across recent `Build WASM` runs when triggered after a `publish_only` workflow.
+
 ## 1.0.3 — 2026-12-19
 
 ### Fixed
